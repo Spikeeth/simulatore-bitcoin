@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-10T21:30:00Z",
- "price": 47323,
- "realized": 51449,
+ "updated": "2026-12-10T22:10:00Z",
+ "price": 47404,
+ "realized": 51370,
  "worstDay": {
   "pct": 20.5,
   "date": "2026-12-04"
@@ -257,29 +257,29 @@
   ],
   [
    "2026-12-09",
-   50465
+   50433
   ],
   [
    "2026-12-10",
-   47323
+   47404
   ]
  ],
  "headline": "Bitcoin vale meno di quanto il mercato lo ha pagato in media",
- "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.449 $. Oggi vale 47.323 $, l’8% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.370 $. Oggi vale 47.404 $, l’8% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "47.323 $",
-     "−6% da ieri. Ieri valeva di più: nel breve il prezzo sta scendendo.",
+     "47.404 $",
+     "−6% da ieri. Nel breve il prezzo scende.",
      "down"
     ],
     [
      "Dal massimo",
-     "−63%",
-     "126.200 $, 6 ottobre 2025. Dice quanto è lontano il record, non dove andrà.",
+     "−62%",
+     "124.824 $, 6 ottobre 2025. Dice quanto è lontano il record, non dove andrà.",
      "neutral"
     ],
     [
@@ -290,12 +290,12 @@
     ],
     [
      "Giorno peggiore del mese",
-     "−21%",
+     "−20%",
      "4 dicembre, dall’apertura al minimo. Cali così forti in un giorno mostrano un mercato nervoso.",
      "down"
     ]
    ],
-   "at": "2026-12-10T21:30:00Z",
+   "at": "2026-12-10T22:10:00Z",
    "fast": true
   },
   {
@@ -303,33 +303,21 @@
    "rows": [
     [
      "Prezzo medio del mercato",
-     "51.449 $",
-     "pagato in media da tutti i possessori. Il prezzo è sotto la media pagata da tutti. In passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
+     "51.370 $",
+     "Quanto hanno pagato in media, tutti insieme, i possessori di Bitcoin. Il prezzo è sotto: in passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
      "up"
     ],
     [
-     "Bitcoin in guadagno",
-     "47%",
-     "Su 100 Bitcoin esistenti, 47 sono stati comprati a un prezzo più basso di oggi e sono in guadagno. Gli altri 53 sono in perdita. Dato del 9 dicembre. Più di metà del mercato è in perdita: di solito c’è paura, e nel lungo periodo la paura è stata spesso un momento buono per comprare.",
+     "Prezzo diviso media",
+     "0,98",
+     "Sotto 1 il mercato è in perdita e di solito c’è paura. Sopra 2,5 in passato c’era euforia, spesso vicino ai massimi.",
      "up"
     ],
     [
-     "Bitcoin sugli exchange, oggi",
-     "3.530.149 BTC",
-     "Totale nei portafogli degli exchange. Il 5 dicembre erano 3.560.484, il 2 dicembre 3.493.583: sono saliti e ora stanno calando. Dato del 9 dicembre, Glassnode lo calcola una volta al giorno.",
+     "Giorni di fila sotto la media",
+     "6",
+     "Da quanti giorni il prezzo resta sotto la media pagata dal mercato. Non indica una direzione.",
      "neutral"
-    ],
-    [
-     "Bitcoin sugli exchange, 7 giorni",
-     "+36.570 BTC",
-     "Arrivati soprattutto fra il 3 e il 5 dicembre: più monete pronte alla vendita. Dal 5 dicembre però ne sono usciti 30.340. Dato del 9 dicembre.",
-     "down"
-    ],
-    [
-     "Bitcoin sugli exchange, 30 giorni",
-     "+39.910 BTC",
-     "Chi sposta Bitcoin su un exchange spesso lo fa per venderli: in un mese ne sono arrivati di più.",
-     "down"
     ]
    ],
    "at": "2026-12-09",
@@ -339,25 +327,19 @@
    "name": "Leva nel mercato",
    "rows": [
     [
-     "Posizioni aperte",
-     "517.700 BTC",
-     "+8% in un mese. Sono le scommesse aperte con la leva. Se crescono mentre il prezzo scende, aumenta il rischio di chiusure forzate a catena.",
-     "down"
-    ],
-    [
-     "Funding",
-     "0,006%",
-     "positivo ma contenuto. È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Molto alto vuol dire euforia, sotto zero paura. Qui è basso: né euforia né panico.",
+     "Posizioni aperte su Hyperliquid",
+     "43.253 BTC",
+     "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
     [
-     "Long liquidati in 24 ore",
-     "63 milioni $",
-     "posizioni chiuse a forza. Posizioni al rialzo chiuse a forza. Dopo molte chiusure la leva si è ridotta, ma il dato da solo non indica una direzione.",
+     "Funding, all’ora",
+     "0,0006%",
+     "È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Basso: né euforia né panico.",
      "neutral"
     ]
    ],
-   "at": "2026-12-10T21:00:00Z",
+   "at": "2026-12-10T22:10:00Z",
    "fast": true
   },
   {
@@ -428,26 +410,42 @@
    ],
    "at": "2026-12-10",
    "fast": false
+  },
+  {
+   "name": "Umore e liquidità",
+   "rows": [
+    [
+     "Indice paura e avidità",
+     "5 su 100",
+     "Misura l’umore del mercato. Paura forte: in passato spesso un buon momento per chi compra con calma.",
+     "up"
+    ],
+    [
+     "Stablecoin in circolazione",
+     "281 miliardi $",
+     "−2,9% in un mese. Sono dollari digitali pronti a comprare crypto: se calano, la liquidità esce.",
+     "down"
+    ]
+   ],
+   "at": "2026-12-10",
+   "fast": false
   }
  ],
  "pro": [
   "Prezzo sotto la media pagata dal mercato: dal 2012 solo in cinque ribassi.",
-  "Gli ETF sono tornati a comprare da tre sedute.",
   "Funding basso: pochi pagano per stare al rialzo, quindi poca euforia."
  ],
  "con": [
-  "La Fed alza i tassi e prevede il 4,6% a fine 2027.",
-  "Borsa americana in forte calo oggi, e Bitcoin la segue.",
-  "Nell’ultima settimana sugli exchange sono arrivati molti Bitcoin, anche se dal 5 dicembre ne stanno uscendo."
+  "Nessun segnale chiaro contro oggi."
  ],
  "unknown": [
-  "Il 2 dicembre la NSA ha segnalato rischi per alcune crittografie. Lo storico non contiene un caso simile.",
   "Cinque ribassi sono pochi per parlare di probabilità.",
-  "Nei nostri test nessuna regola d’ingresso è risultata affidabile."
+  "Nei nostri test nessuna regola d’ingresso è risultata affidabile.",
+  "Il report è scritto da regole fisse sui numeri, non da una persona."
  ],
  "levels": [
   {
-   "price": 46300,
+   "price": 46250,
    "ratio": 0.9,
    "why": "10% sotto la media del mercato",
    "after": [
@@ -460,7 +458,7 @@
    "low": -39
   },
   {
-   "price": 43750,
+   "price": 43650,
    "ratio": 0.85,
    "why": "15% sotto la media del mercato",
    "after": [
@@ -472,9 +470,9 @@
    "low": -33
   },
   {
-   "price": 41150,
+   "price": 41100,
    "ratio": 0.8,
-   "why": "20% sotto la media, vicino al minimo del 5 dicembre",
+   "why": "20% sotto la media del mercato",
    "after": [
     39,
     107,
@@ -483,7 +481,7 @@
    "low": -22
   },
   {
-   "price": 38600,
+   "price": 38550,
    "ratio": 0.75,
    "why": "25% sotto la media, dove si fermò il ribasso del 2022",
    "after": [
@@ -493,7 +491,7 @@
    "low": -22
   },
   {
-   "price": 35500,
+   "price": 35450,
    "ratio": 0.69,
    "why": "31% sotto la media, dove si fermò il ribasso del 2018",
    "after": [
@@ -502,11 +500,10 @@
    "low": 0
   }
  ],
- "sources": "Prezzi Binance e Glassnode. Dati on-chain, posizioni e funding Glassnode. Storico dei ribassi calcolato su Coin Metrics. Flussi ETF Farside. Fed e calendario federalreserve.gov. Calendario dati bls.gov. Inflazione BLS, tramite Finance Calendar. Borsa Investrade, chiusura del 10 dicembre. Rendimento a 10 anni PIQ Markets.",
+ "sources": "Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.",
  "dailyAt": "07:00",
- "auto": false,
+ "auto": true,
  "drops": [
-  3.5,
   0.8,
   3.9,
   5.4,
@@ -535,7 +532,8 @@
   0.3,
   1.2,
   2.6,
-  1.0
+  1.1,
+  6.4
  ],
  "extra": [
   {
@@ -550,5 +548,9 @@
    "at": "2027-01-27T20:00:00Z",
    "why": "la decisione della Fed"
   }
+ ],
+ "errors": [
+  "Borsa americana: The read operation timed out",
+  "Economia: The read operation timed out"
  ]
 }
