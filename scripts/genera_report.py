@@ -17,10 +17,16 @@ LEVELS = [(.90, '10% sotto la media del mercato', [159, -11, 90, 104, -12], -39)
           (.75, '25% sotto la media, dove si fermò il ribasso del 2022', [39, 118], -22),
           (.69, '31% sotto la media, dove si fermò il ribasso del 2018', [67], 0)]
 
-def get(url, body=None, text=False):
+def get(url, body=None, text=False, tries=3):
+    for k in range(tries):
+        try: return _get(url, body, text)
+        except Exception:
+            if k == tries-1: raise
+
+def _get(url, body=None, text=False):
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                  headers={'User-Agent': 'simulatore-bitcoin', 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with urllib.request.urlopen(req, timeout=60) as r:
         raw = r.read().decode()
     return raw if text else json.loads(raw)
 
@@ -135,7 +141,10 @@ def build(force=False):
     # sezioni senza fonte automatica (per esempio gli ETF): restano con la loro data finché hanno meno di 7 giorni
     keep = lambda g: g['name'] in got or (now.date()-date.fromisoformat(g['at'][:10])).days <= 7
     r['groups'] = [g for g in groups.values() if keep(g)]
-    if 'On-chain' in got: r['realized'] = got['On-chain']['realized']
+    if 'On-chain' in got:
+        r['realized'] = got['On-chain']['realized']
+        for row in groups['On-chain']['rows']:  # il rapporto si calcola con il prezzo di adesso, non con quello di ieri
+            if row[0] == 'Prezzo diviso media': m = r['price']/r['realized']; row[1] = it(m, 2); row[3] = 'up' if m < 1 else 'down' if m > 2.5 else 'neutral'
     P, M = r['price'], r['realized']; gap = 100*(1-P/M)
     if P < M:
         r['headline'] = 'Bitcoin vale meno di quanto il mercato lo ha pagato in media'
@@ -160,6 +169,10 @@ def build(force=False):
         if e['moved'] > 0: con.append('La Fed ha alzato i tassi negli ultimi due mesi.')
         elif e['moved'] < 0: pro.append('La Fed ha abbassato i tassi negli ultimi due mesi.')
         if e['yoy'] > 3: con.append(f'Inflazione americana al {it(e["yoy"],1)}%, lontana dall’obiettivo del 2%.')
+    for g in r['groups']:  # i segnali delle sezioni rimaste dal report precedente contano lo stesso
+        if g['name'] not in got and g['name'] != 'Prezzo':
+            for row in g['rows']:
+                if len(row) > 3 and row[3] in ('up', 'down') and len(pro)+len(con) < 8: (pro if row[3] == 'up' else con).append(f"{row[0]}: {row[2].split('. ')[-1].rstrip('.')}.")
     r['pro'], r['con'] = pro or ['Nessun segnale chiaro a favore oggi.'], con or ['Nessun segnale chiaro contro oggi.']
     r['unknown'] = ['Cinque ribassi sono pochi per parlare di probabilità.', 'Nei nostri test nessuna regola d’ingresso è risultata affidabile.', 'Il report è scritto da regole fisse sui numeri, non da una persona.']
     r['levels'] = [{'price': round(M*k/50)*50, 'ratio': k, 'why': w, 'after': a, 'low': l} for k, w, a, l in LEVELS]
