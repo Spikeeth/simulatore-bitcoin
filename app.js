@@ -149,7 +149,7 @@ function renderBalance() { // il conto dei segnali di oggi, senza pesi nascosti
   b.replaceChildren(el("h2",{textContent:tilt ? "Oggi i dati pendono verso " + tilt : "Oggi i dati sono in equilibrio"}),
     el("div",{className:"bal"},...[["up",up],["neutral",mid],["down",down]].map(([k,v]) => el("span",{className:"lean "+k,style:"flex:"+Math.max(v,.4),textContent:v+" "+(k === "up" ? "al rialzo" : k === "down" ? "al ribasso" : "neutri")}))),
     el("p",{textContent:"È il conto dei segnali qui sotto, ognuno vale uno. Alcuni guardano ai prossimi giorni, altri agli anni: per esempio il prezzo sotto la media del mercato conta soprattutto nel lungo periodo."}),
-    el("p",{className:"disc",textContent:"Non è un consiglio finanziario né una previsione: sono dati oggettivi messi in fila. Il prezzo può andare in qualunque direzione."}));
+    el("p",{className:"disc",textContent:"Non è un consiglio finanziario né una previsione: sono dati oggettivi messi in fila. Il prezzo può andare in qualunque direzione."}),el("p",{},el("a",{href:"https://docs.google.com/forms/d/1zLb5lZsYXk9AWHCd1VU1kDZPLDFkEXeDhPR1Cf5trHk/viewform",target:"_blank",rel:"noopener",textContent:"Un dato non ti torna? Segnalalo"})));
 }
 function renderReport() {
   const open = S.opened === R.updated, at = new Date(R.updated); $("water").textContent = "Linea bianca: media pagata dal mercato, " + usd(R.realized); $("when").textContent = "Dati delle " + at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) + " del " + at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"}) + ", ora italiana";
@@ -309,6 +309,7 @@ $("import").onchange = async ev => { const f = ev.target.files[0]; if (!f) retur
 (async () => {
   try { const r = await fetch("report.json",{cache:"no-store"}); if (!r.ok) throw 0; R = await r.json(); } catch { $("headline").textContent = "Il report non si è caricato"; $("summary").textContent = "Controlla la connessione e ricarica la pagina."; $("start").hidden = true; return; }
   price = R.price; load(); S.entries ??= fromReport(); S.target ??= 35000; $("dep-date").value = today(); $("dep-date").max = today(); split(); render(); if (location.hash === "#analisi") view(true);
+  try { if (!localStorage.getItem("simulatore-bitcoin-ok")) { $("intro").showModal(); $("intro").addEventListener("close", () => { try { localStorage.setItem("simulatore-bitcoin-ok","1"); } catch {} }, {once:true}); } } catch {}
   const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
 })();
 }
