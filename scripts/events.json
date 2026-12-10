@@ -1,0 +1,6 @@
+{"_nota": "Ora UTC in cui rifare il report: un'ora dopo l'evento. Aggiungi qui le prossime date.",
+ "events": [
+  {"update_at": "2027-01-08T14:30:00Z", "why": "i dati americani sul lavoro"},
+  {"update_at": "2027-01-13T14:30:00Z", "why": "il dato sull’inflazione americana"},
+  {"update_at": "2027-01-27T20:00:00Z", "why": "la decisione della Fed"}
+ ]}

@@ -1,0 +1,554 @@
+{
+ "updated": "2026-12-10T21:30:00Z",
+ "price": 47323,
+ "realized": 51449,
+ "worstDay": {
+  "pct": 20.5,
+  "date": "2026-12-04"
+ },
+ "series": [
+  [
+   "2026-10-08",
+   81754
+  ],
+  [
+   "2026-10-09",
+   82636
+  ],
+  [
+   "2026-10-10",
+   82988
+  ],
+  [
+   "2026-10-11",
+   83773
+  ],
+  [
+   "2026-10-12",
+   81850
+  ],
+  [
+   "2026-10-13",
+   83169
+  ],
+  [
+   "2026-10-14",
+   81682
+  ],
+  [
+   "2026-10-15",
+   82246
+  ],
+  [
+   "2026-10-16",
+   81616
+  ],
+  [
+   "2026-10-17",
+   81491
+  ],
+  [
+   "2026-10-18",
+   82116
+  ],
+  [
+   "2026-10-19",
+   81938
+  ],
+  [
+   "2026-10-20",
+   83028
+  ],
+  [
+   "2026-10-21",
+   84093
+  ],
+  [
+   "2026-10-22",
+   81416
+  ],
+  [
+   "2026-10-23",
+   81189
+  ],
+  [
+   "2026-10-24",
+   80888
+  ],
+  [
+   "2026-10-25",
+   80154
+  ],
+  [
+   "2026-10-26",
+   80151
+  ],
+  [
+   "2026-10-27",
+   80910
+  ],
+  [
+   "2026-10-28",
+   81344
+  ],
+  [
+   "2026-10-29",
+   77992
+  ],
+  [
+   "2026-10-30",
+   77369
+  ],
+  [
+   "2026-10-31",
+   77582
+  ],
+  [
+   "2026-11-01",
+   78354
+  ],
+  [
+   "2026-11-02",
+   76816
+  ],
+  [
+   "2026-11-03",
+   77454
+  ],
+  [
+   "2026-11-04",
+   80504
+  ],
+  [
+   "2026-11-05",
+   76088
+  ],
+  [
+   "2026-11-06",
+   75844
+  ],
+  [
+   "2026-11-07",
+   75868
+  ],
+  [
+   "2026-11-08",
+   74851
+  ],
+  [
+   "2026-11-09",
+   75368
+  ],
+  [
+   "2026-11-10",
+   73796
+  ],
+  [
+   "2026-11-11",
+   74015
+  ],
+  [
+   "2026-11-12",
+   71460
+  ],
+  [
+   "2026-11-13",
+   68314
+  ],
+  [
+   "2026-11-14",
+   64150
+  ],
+  [
+   "2026-11-15",
+   65351
+  ],
+  [
+   "2026-11-16",
+   64883
+  ],
+  [
+   "2026-11-17",
+   64947
+  ],
+  [
+   "2026-11-18",
+   63068
+  ],
+  [
+   "2026-11-19",
+   61987
+  ],
+  [
+   "2026-11-20",
+   58952
+  ],
+  [
+   "2026-11-21",
+   60216
+  ],
+  [
+   "2026-11-22",
+   61271
+  ],
+  [
+   "2026-11-23",
+   61271
+  ],
+  [
+   "2026-11-24",
+   59832
+  ],
+  [
+   "2026-11-25",
+   60458
+  ],
+  [
+   "2026-11-26",
+   60577
+  ],
+  [
+   "2026-11-27",
+   59923
+  ],
+  [
+   "2026-11-28",
+   59373
+  ],
+  [
+   "2026-11-29",
+   60013
+  ],
+  [
+   "2026-11-30",
+   59613
+  ],
+  [
+   "2026-12-01",
+   59696
+  ],
+  [
+   "2026-12-02",
+   58935
+  ],
+  [
+   "2026-12-03",
+   52853
+  ],
+  [
+   "2026-12-04",
+   45500
+  ],
+  [
+   "2026-12-05",
+   43079
+  ],
+  [
+   "2026-12-06",
+   46429
+  ],
+  [
+   "2026-12-07",
+   47428
+  ],
+  [
+   "2026-12-08",
+   47328
+  ],
+  [
+   "2026-12-09",
+   50465
+  ],
+  [
+   "2026-12-10",
+   47323
+  ]
+ ],
+ "headline": "Bitcoin vale meno di quanto il mercato lo ha pagato in media",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.449 $. Oggi vale 47.323 $, l’8% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "groups": [
+  {
+   "name": "Bitcoin",
+   "rows": [
+    [
+     "Prezzo",
+     "47.323 $",
+     "−6% da ieri. Ieri valeva di più: nel breve il prezzo sta scendendo.",
+     "down"
+    ],
+    [
+     "Dal massimo",
+     "−63%",
+     "126.200 $, 6 ottobre 2025. Dice quanto è lontano il record, non dove andrà.",
+     "neutral"
+    ],
+    [
+     "Minimo recente",
+     "40.833 $",
+     "5 dicembre. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.",
+     "neutral"
+    ],
+    [
+     "Giorno peggiore del mese",
+     "−21%",
+     "4 dicembre, dall’apertura al minimo. Cali così forti in un giorno mostrano un mercato nervoso.",
+     "down"
+    ]
+   ],
+   "at": "2026-12-10T21:30:00Z",
+   "fast": true
+  },
+  {
+   "name": "On-chain",
+   "rows": [
+    [
+     "Prezzo medio del mercato",
+     "51.449 $",
+     "pagato in media da tutti i possessori. Il prezzo è sotto la media pagata da tutti. In passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
+     "up"
+    ],
+    [
+     "Bitcoin in guadagno",
+     "47%",
+     "Su 100 Bitcoin esistenti, 47 sono stati comprati a un prezzo più basso di oggi e sono in guadagno. Gli altri 53 sono in perdita. Dato del 9 dicembre. Più di metà del mercato è in perdita: di solito c’è paura, e nel lungo periodo la paura è stata spesso un momento buono per comprare.",
+     "up"
+    ],
+    [
+     "Bitcoin sugli exchange, oggi",
+     "3.530.149 BTC",
+     "Totale nei portafogli degli exchange. Il 5 dicembre erano 3.560.484, il 2 dicembre 3.493.583: sono saliti e ora stanno calando. Dato del 9 dicembre, Glassnode lo calcola una volta al giorno.",
+     "neutral"
+    ],
+    [
+     "Bitcoin sugli exchange, 7 giorni",
+     "+36.570 BTC",
+     "Arrivati soprattutto fra il 3 e il 5 dicembre: più monete pronte alla vendita. Dal 5 dicembre però ne sono usciti 30.340. Dato del 9 dicembre.",
+     "down"
+    ],
+    [
+     "Bitcoin sugli exchange, 30 giorni",
+     "+39.910 BTC",
+     "Chi sposta Bitcoin su un exchange spesso lo fa per venderli: in un mese ne sono arrivati di più.",
+     "down"
+    ]
+   ],
+   "at": "2026-12-09",
+   "fast": false
+  },
+  {
+   "name": "Leva nel mercato",
+   "rows": [
+    [
+     "Posizioni aperte",
+     "517.700 BTC",
+     "+8% in un mese. Sono le scommesse aperte con la leva. Se crescono mentre il prezzo scende, aumenta il rischio di chiusure forzate a catena.",
+     "down"
+    ],
+    [
+     "Funding",
+     "0,006%",
+     "positivo ma contenuto. È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Molto alto vuol dire euforia, sotto zero paura. Qui è basso: né euforia né panico.",
+     "neutral"
+    ],
+    [
+     "Long liquidati in 24 ore",
+     "63 milioni $",
+     "posizioni chiuse a forza. Posizioni al rialzo chiuse a forza. Dopo molte chiusure la leva si è ridotta, ma il dato da solo non indica una direzione.",
+     "neutral"
+    ]
+   ],
+   "at": "2026-12-10T21:00:00Z",
+   "fast": true
+  },
+  {
+   "name": "ETF americani",
+   "rows": [
+    [
+     "Ultime 3 sedute",
+     "+809 milioni $",
+     "7, 8 e 9 dicembre. I fondi ETF americani stanno comprando Bitcoin: domanda in più.",
+     "up"
+    ],
+    [
+     "Le 10 sedute prima",
+     "−4,1 miliardi $",
+     "dal 20 novembre al 4 dicembre. Prima i fondi avevano venduto molto.",
+     "down"
+    ]
+   ],
+   "at": "2026-12-09",
+   "fast": false
+  },
+  {
+   "name": "Borsa americana",
+   "rows": [
+    [
+     "S&P 500",
+     "7.046",
+     "−2,9%. La Borsa americana scende e Bitcoin spesso la segue.",
+     "down"
+    ],
+    [
+     "Nasdaq",
+     "23.334",
+     "−3,0%. I titoli tecnologici scendono: chi investe è più prudente.",
+     "down"
+    ],
+    [
+     "Titoli di Stato a 10 anni",
+     "4,97%",
+     "rendimento dopo il dato sull’inflazione. Rendimenti alti rendono più interessanti le obbligazioni rispetto a Bitcoin.",
+     "down"
+    ]
+   ],
+   "at": "2026-12-10T21:00:00Z",
+   "fast": false
+  },
+  {
+   "name": "Economia",
+   "rows": [
+    [
+     "Tassi Fed",
+     "4,00–4,25%",
+     "alzati di 0,25 il 9 dicembre. La Fed ha appena alzato i tassi: il denaro costa di più e chi investe rischia meno.",
+     "down"
+    ],
+    [
+     "Inflazione USA",
+     "3,7%",
+     "novembre, annua: la Fed punta al 2%. Inflazione lontana dal 2%: la Fed potrebbe tenere i tassi alti più a lungo.",
+     "down"
+    ],
+    [
+     "Prossime date",
+     "8, 13 e 27 gennaio",
+     "lavoro, inflazione, decisione Fed. Nei giorni di questi dati il prezzo si muove di più, in un senso o nell’altro.",
+     "neutral"
+    ]
+   ],
+   "at": "2026-12-10",
+   "fast": false
+  }
+ ],
+ "pro": [
+  "Prezzo sotto la media pagata dal mercato: dal 2012 solo in cinque ribassi.",
+  "Gli ETF sono tornati a comprare da tre sedute.",
+  "Funding basso: pochi pagano per stare al rialzo, quindi poca euforia."
+ ],
+ "con": [
+  "La Fed alza i tassi e prevede il 4,6% a fine 2027.",
+  "Borsa americana in forte calo oggi, e Bitcoin la segue.",
+  "Nell’ultima settimana sugli exchange sono arrivati molti Bitcoin, anche se dal 5 dicembre ne stanno uscendo."
+ ],
+ "unknown": [
+  "Il 2 dicembre la NSA ha segnalato rischi per alcune crittografie. Lo storico non contiene un caso simile.",
+  "Cinque ribassi sono pochi per parlare di probabilità.",
+  "Nei nostri test nessuna regola d’ingresso è risultata affidabile."
+ ],
+ "levels": [
+  {
+   "price": 46300,
+   "ratio": 0.9,
+   "why": "10% sotto la media del mercato",
+   "after": [
+    159,
+    -11,
+    90,
+    104,
+    -12
+   ],
+   "low": -39
+  },
+  {
+   "price": 43750,
+   "ratio": 0.85,
+   "why": "15% sotto la media del mercato",
+   "after": [
+    186,
+    -3,
+    107,
+    -9
+   ],
+   "low": -33
+  },
+  {
+   "price": 41150,
+   "ratio": 0.8,
+   "why": "20% sotto la media, vicino al minimo del 5 dicembre",
+   "after": [
+    39,
+    107,
+    76
+   ],
+   "low": -22
+  },
+  {
+   "price": 38600,
+   "ratio": 0.75,
+   "why": "25% sotto la media, dove si fermò il ribasso del 2022",
+   "after": [
+    39,
+    118
+   ],
+   "low": -22
+  },
+  {
+   "price": 35500,
+   "ratio": 0.69,
+   "why": "31% sotto la media, dove si fermò il ribasso del 2018",
+   "after": [
+    67
+   ],
+   "low": 0
+  }
+ ],
+ "sources": "Prezzi Binance e Glassnode. Dati on-chain, posizioni e funding Glassnode. Storico dei ribassi calcolato su Coin Metrics. Flussi ETF Farside. Fed e calendario federalreserve.gov. Calendario dati bls.gov. Inflazione BLS, tramite Finance Calendar. Borsa Investrade, chiusura del 10 dicembre. Rendimento a 10 anni PIQ Markets.",
+ "dailyAt": "07:00",
+ "auto": false,
+ "drops": [
+  3.5,
+  0.8,
+  3.9,
+  5.4,
+  7.3,
+  3.3,
+  2.2,
+  2.4,
+  4.4,
+  2.6,
+  6.8,
+  6.5,
+  2.4,
+  1.4,
+  3.3,
+  4.2,
+  0.9,
+  2.9,
+  1.6,
+  1.9,
+  3.6,
+  0.6,
+  1.5,
+  13.7,
+  20.5,
+  10.3,
+  0.3,
+  1.2,
+  2.6,
+  1.0
+ ],
+ "extra": [
+  {
+   "at": "2027-01-08T14:30:00Z",
+   "why": "i dati americani sul lavoro"
+  },
+  {
+   "at": "2027-01-13T14:30:00Z",
+   "why": "il dato sull’inflazione americana"
+  },
+  {
+   "at": "2027-01-27T20:00:00Z",
+   "why": "la decisione della Fed"
+  }
+ ]
+}
