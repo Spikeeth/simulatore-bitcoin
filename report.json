@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-10T22:41:00Z",
- "price": 47254,
+ "updated": "2026-12-10T22:44:00Z",
+ "price": 46954,
  "realized": 51370,
  "worstDay": {
   "pct": 20.5,
@@ -261,19 +261,19 @@
   ],
   [
    "2026-12-10",
-   47254
+   46954
   ]
  ],
  "headline": "Bitcoin vale meno di quanto il mercato lo ha pagato in media",
- "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.370 $. Oggi vale 47.254 $, l’8% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.370 $. Oggi vale 46.954 $, il 9% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "47.254 $",
-     "−6% da ieri. Nel breve il prezzo scende.",
+     "46.954 $",
+     "−7% da ieri. Nel breve il prezzo scende.",
      "down"
     ],
     [
@@ -295,7 +295,7 @@
      "down"
     ]
    ],
-   "at": "2026-12-10T22:41:00Z",
+   "at": "2026-12-10T22:44:00Z",
    "fast": true
   },
   {
@@ -309,7 +309,7 @@
     ],
     [
      "Prezzo diviso media",
-     "0,92",
+     "0,91",
      "Sotto 1 il mercato è in perdita e di solito c’è paura. Sopra 2,5 in passato c’era euforia, spesso vicino ai massimi.",
      "up"
     ],
@@ -328,18 +328,18 @@
    "rows": [
     [
      "Posizioni aperte su Hyperliquid",
-     "43.223 BTC",
+     "43.501 BTC",
      "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
     [
      "Funding, all’ora",
-     "0,0009%",
+     "0,0008%",
      "È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Basso: né euforia né panico.",
      "neutral"
     ]
    ],
-   "at": "2026-12-10T22:41:00Z",
+   "at": "2026-12-10T22:44:00Z",
    "fast": true
   },
   {
@@ -538,7 +538,7 @@
   1.2,
   2.6,
   1.1,
-  6.4
+  6.9
  ],
  "extra": [
   {
