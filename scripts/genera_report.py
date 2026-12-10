@@ -26,7 +26,7 @@ def get(url, body=None, text=False, tries=3):
 def _get(url, body=None, text=False):
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                  headers={'User-Agent': 'simulatore-bitcoin', 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=25) as r:
         raw = r.read().decode()
     return raw if text else json.loads(raw)
 
@@ -85,8 +85,11 @@ def leva(state):
             ['Funding, all’ora', it(100*fund, 4) + '%', 'È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. ' + ('Sotto zero: c’è paura, e spesso è stato un segnale contrario, al rialzo.' if fund < 0 else 'Molto alto: euforia, spesso prima di un calo.' if fund > 0.00003 else 'Basso: né euforia né panico.'), 'up' if fund < 0 else 'down' if fund > 0.00003 else 'neutral']]
     return dict(fund=fund, change=change, rows=rows)
 
+FRED_DOWN = []
 def fred(series, start):
-    t = get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', text=True)
+    if FRED_DOWN: raise RuntimeError('FRED non risponde')  # se non risponde una volta, non si perde tempo con le altre serie
+    try: t = get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', text=True, tries=2)
+    except Exception: FRED_DOWN.append(series); raise
     out = [(r[0], float(r[1])) for r in list(csv.reader(io.StringIO(t)))[1:] if r[1] not in ('', '.')]
     return out
 
