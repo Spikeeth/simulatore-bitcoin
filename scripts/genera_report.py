@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPORT = os.path.join(HERE, '..', 'report.json')
 EVENTS = os.path.join(HERE, 'events.json')
 STATE = os.path.join(HERE, 'stato.json')
+HISTORY = os.path.join(HERE, '..', 'history.json')
 MESI = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split()
 # Esiti storici per livello (Coin Metrics, ribassi dal 2012): rendimento a 6 mesi e calo massimo prima di risalire.
 LEVELS = [(.90, '10% sotto la media del mercato', [159, -11, 90, 104, -12], -39),
@@ -47,6 +48,9 @@ def bitcoin():
     worst = max(range(30), key=lambda i: drops[i])
     low = min(last30, key=lambda d: d[2])
     hist = get('https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD&frequency=1d&start_time=2015-01-01&page_size=10000')['data']
+    pts = [[r['time'][:10], round(float(r['PriceUSD']), 2 if float(r['PriceUSD']) < 100 else 0)] for r in hist]
+    known = {d for d, _ in pts}; pts += [[d.isoformat(), round(c)] for d, _, _, c in days if d.isoformat() not in known]
+    json.dump({'source': 'Coin Metrics e Binance, chiusure giornaliere in dollari', 'p': sorted(pts)}, open(HISTORY, 'w'), separators=(',', ':'))
     top = max(hist, key=lambda r: float(r['PriceUSD']))
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
     if price > tp: tp, td = price, days[-1][0]
@@ -86,6 +90,23 @@ def leva(state):
     return dict(fund=fund, change=change, rows=rows)
 
 FRED_DOWN = []
+def funding_history():
+    now = datetime.now(UTC); start = int((now-timedelta(days=365)).timestamp()*1000); rows = []
+    while start < now.timestamp()*1000 and len(rows) < 9000:
+        part = get('https://api.hyperliquid.xyz/info', {'type': 'fundingHistory', 'coin': 'BTC', 'startTime': start})
+        if not part: break
+        rows += part; start = part[-1]['time']+1
+    r = [float(x['fundingRate']) for x in rows]
+    if len(r) < 24*30: raise RuntimeError('storico funding troppo corto')
+    month = 24*30; worst = max(sum(r[i:i+month])/month for i in range(0, len(r)-month, 24))
+    return {'now': r[-1], 'avg': sum(r)/len(r), 'worst': worst, 'hours': len(r)}
+
+def eurusd():
+    d = get('https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata')
+    obs = d['dataSets'][0]['series']['0:0:0:0:0']['observations']; k = sorted(obs, key=int)[-1]
+    when = d['structure']['dimensions']['observation'][0]['values'][int(k)]['id']
+    return {'rate': float(obs[k][0]), 'date': when, 'source': 'BCE'}
+
 def fred(series, start):
     if FRED_DOWN: raise RuntimeError('FRED non risponde')  # se non risponde una volta, non si perde tempo con le altre serie
     try: t = get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}', text=True, tries=2)
@@ -136,6 +157,9 @@ def build(force=False):
                      ('Borsa americana', borsa), ('Umore e liquidità', sentimento), ('Economia', lambda: economia(events))]:
         try: got[name] = fn()
         except Exception as e: errors.append(f'{name}: {e}')
+    for key, fn in (('funding', funding_history), ('eurusd', eurusd)):
+        try: r[key] = fn()
+        except Exception as e: errors.append(f'{key}: {e}')
     if 'Bitcoin' not in got: sys.exit('Prezzo non disponibile, report non aggiornato: ' + '; '.join(errors))
     b = got['Bitcoin']; r.update(price=b['price'], series=b['series'], drops=b['drops'], worstDay=b['worstDay'], updated=now.strftime('%Y-%m-%dT%H:%M:00Z'))
     stamp = {'Bitcoin': r['updated'], 'Leva nel mercato': r['updated'], 'On-chain': got.get('On-chain', {}).get('at'),
@@ -186,6 +210,26 @@ def build(force=False):
     state['last'] = r['updated']; json.dump(state, open(STATE, 'w'), indent=1)
     print('Report aggiornato', r['updated'], 'prezzo', P, 'media', M, 'errori:', errors or 'nessuno')
 
+PAGE = 'https://spikeeth.github.io/simulatore-bitcoin/'
+def telegram(text):
+    """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Senza le due chiavi non fa nulla."""
+    token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
+    if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return
+    try: get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True}, tries=2); print('Avviso inviato nel canale.')
+    except Exception as e: print('Avviso non inviato:', type(e).__name__)
+
+def avvisi(r, old_price, why):
+    leans = [row[3] for g in r['groups'] for row in g['rows'] if len(row) > 3]; up, down, mid = leans.count('up'), leans.count('down'), leans.count('neutral')
+    tilt = 'il ribasso' if down > up else 'il rialzo' if up > down else 'nessuna direzione'
+    note = '\n\n<i>Non sono consigli finanziari: sono dati messi in fila.</i>\n' + PAGE
+    crossed = [l for l in r['levels'] if old_price > l['price'] >= r['price']]
+    for l in crossed: telegram(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
+    if why.startswith('movimento'):
+        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
+    elif not crossed:
+        t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
+        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + note)
+
 def due():
     """Decide se è ora: le 7 italiane, un'ora dopo un evento, o un movimento forte del prezzo."""
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']; now = datetime.now(UTC)
@@ -203,4 +247,4 @@ def due():
 if __name__ == '__main__':
     why = 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
-    print('Aggiorno:', why); build()
+    print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(); avvisi(json.load(open(REPORT)), before, why)

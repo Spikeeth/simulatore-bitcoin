@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Genera il report
+        env:
+          TELEGRAM_CANALE_TOKEN: ${{ secrets.TELEGRAM_CANALE_TOKEN }}
+          TELEGRAM_CANALE: ${{ secrets.TELEGRAM_CANALE }}
         run: python scripts/genera_report.py ${{ github.event_name == 'workflow_dispatch' && '--forza' || '' }}
       - name: Salva se è cambiato
         run: |
