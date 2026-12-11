@@ -198,7 +198,7 @@ function renderFx() { // il cambio usato, sempre dichiarato
 function renderBalance() { // il conto dei segnali di oggi, senza pesi nascosti
   const all = R.groups.flatMap(g => g.rows.map(r => r[3]).filter(Boolean)), n = k => all.filter(x => x === k).length, up = n("up"), down = n("down"), mid = n("neutral"), b = $("balance");
   b.hidden = !all.length; if (!all.length) return; const tilt = down > up ? "il ribasso" : up > down ? "il rialzo" : null;
-  b.replaceChildren(el("h2",{textContent:tilt ? "Oggi i dati pendono verso " + tilt : "Oggi i dati sono in equilibrio"}),
+  b.replaceChildren(el("h2",{textContent:tilt ? "In questo report i dati pendono verso " + tilt : "In questo report i dati sono in equilibrio"}),
     el("div",{className:"bal"},...[["up",up],["neutral",mid],["down",down]].map(([k,v]) => el("span",{className:"lean "+k,style:"flex:"+Math.max(v,.4),textContent:v+" "+(k === "up" ? "al rialzo" : k === "down" ? "al ribasso" : "neutri")}))),
     el("p",{textContent:"È il conto dei segnali qui sotto, ognuno vale uno. Alcuni guardano ai prossimi giorni, altri agli anni: per esempio il prezzo sotto la media del mercato conta soprattutto nel lungo periodo."}),
     el("p",{className:"disc",textContent:"Non è un consiglio finanziario né una previsione: sono dati oggettivi messi in fila. Il prezzo può andare in qualunque direzione."}),el("p",{},el("a",{href:"https://docs.google.com/forms/d/1zLb5lZsYXk9AWHCd1VU1kDZPLDFkEXeDhPR1Cf5trHk/viewform",target:"_blank",rel:"noopener",textContent:"Un dato non ti torna? Segnalalo"})));
@@ -572,15 +572,18 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 function project(p0, days=21, n=4000) {
   const H = HIST.filter(x => x[0] >= "2022-01-01"), r = []; for (let i = 1; i < H.length; i++) r.push(Math.log(H[i][1]/H[i-1][1]));
   const mean = r.reduce((a,b) => a+b,0)/r.length, sd = Math.sqrt(r.reduce((a,b) => a+(b-mean)**2,0)/r.length), z = r.map(x => (x-mean)/sd);
-  const last30 = r.slice(-30), sig = Math.sqrt(last30.reduce((a,b) => a+b*b,0)/last30.length), KH = R.verifica?.kh ?? {1:1.16,7:1.23,14:1.42,21:1.55}, kAt = d => { const hs = [1,7,14,21]; if (d <= 1) return KH[1]; for (let i = 0; i < 3; i++) if (d <= hs[i+1]) return KH[hs[i]]+(KH[hs[i+1]]-KH[hs[i]])*(d-hs[i])/(hs[i+1]-hs[i]); return KH[21]; };
-  const rand = rng(Math.round(p0)), paths = []; for (let j = 0; j < n; j++) { let lp = 0; const P = new Float64Array(days+1), lo = [p0], hi = [p0]; P[0] = p0; let mn = p0, mx = p0;
+  const last30 = r.slice(-30), dvol = LIVE.dvol ?? R.verifica?.dvol, sig = dvol ? dvol/100/Math.sqrt(365) : Math.sqrt(last30.reduce((a,b) => a+b*b,0)/last30.length);
+  const K90 = R.verifica?.k90 ?? {1:.97,7:.96,14:1.08,21:1.24}, K50 = R.verifica?.k50 ?? {1:1.07,7:.88,14:.86,21:.82};
+  const kAt = (K,d) => { const hs = [1,7,14,21]; if (d <= 1) return K[1]; for (let i = 0; i < 3; i++) if (d <= hs[i+1]) return K[hs[i]]+(K[hs[i+1]]-K[hs[i]])*(d-hs[i])/(hs[i+1]-hs[i]); return K[21]; };
+  const rand = rng(Math.round(p0)), paths = []; for (let j = 0; j < n; j++) { let lp = 0; const P = new Float64Array(days+1); P[0] = p0; let mn = p0, mx = p0;
     for (let d = 1; d <= days;) { const s = Math.floor(rand()*(z.length-3)); for (let b = 0; b < 3 && d <= days; b++, d++) { lp += z[s+b]*sig-sig*sig/2; P[d] = p0*Math.exp(lp); mn = Math.min(mn,P[d]); mx = Math.max(mx,P[d]); } }
     paths.push({P,mn,mx}); }
   const q = (arr,f) => { const a = [...arr].sort((x,y) => x-y); return a[Math.min(a.length-1,Math.floor(f*a.length))]; }, band = [];
-  for (let d = 0; d <= days; d++) { const col = paths.map(x => x.P[d]), raw = [.05,.25,.5,.75,.95].map(f => q(col,f)), k = kAt(d); band.push(raw.map(v => raw[2]*Math.exp(k*Math.log(v/raw[2])))); }
-  const touch = lvl => { const k = kAt(days); return paths.filter(x => lvl < p0 ? p0*Math.exp(k*Math.log(x.mn/p0)) <= lvl : p0*Math.exp(k*Math.log(x.mx/p0)) >= lvl).length/n; };
-  return {p0, days, band, touch, sig, n, since:H[0][0]};
+  for (let d = 0; d <= days; d++) { const col = paths.map(x => x.P[d]), raw = [.05,.25,.5,.75,.95].map(f => q(col,f)), ks = [kAt(K90,d),kAt(K50,d),1,kAt(K50,d),kAt(K90,d)]; band.push(raw.map((v,i) => raw[2]*Math.exp(ks[i]*Math.log(v/raw[2])))); }
+  const touch = lvl => { const k = kAt(K90,days); return paths.filter(x => lvl < p0 ? p0*Math.exp(k*Math.log(x.mn/p0)) <= lvl : p0*Math.exp(k*Math.log(x.mx/p0)) >= lvl).length/n; };
+  return {p0, days, band, touch, sig, dvol, n, since:H[0][0]};
 }
+let VIEW = null; // finestra di zoom: [inizio, fine] in millisecondi; null = tutto
 async function renderChart() {
   const sec = $("chart"); try { await loadHistory(); } catch { sec.hidden = true; return; } const c = await candles(TF); sec.hidden = false;
   const p0 = LIVE.price || c?.k.at(-1)[4] || price; MC = project(p0); drawChart(c); chartText(c);
@@ -589,43 +592,71 @@ function myLevels() { const out = [], list = S.entries.filter(e => e.amount > 0 
   for (const s of [1,-1]) { const p = positions(list,s)[0]; if (p?.liq) out.push({at:p.liq, t:(s === 1 ? "Liquidazione long " : "Liquidazione short "), c:"#f6465d"}); }
   if (S.target) out.push({at:S.target, t:"Il tuo prezzo di prova ", c:"#4aa3ff"}); return out; }
 function drawChart(c) {
-  const svg = $("cv"), W = svg.clientWidth || 800, H = svg.clientHeight || 420, padR = W < 520 ? 64 : 84, padB = 26, k = (c?.k ?? []).slice(W < 520 ? (TF === "1d" ? -35 : -60) : 0), step = TF === "1d" ? 864e5 : 144e5;
-  const t0 = k.length ? k[0][0] : Date.now()-60*864e5, now = Date.now(), t1 = now+MC.days*864e5, x = t => (t-t0)/(t1-t0)*(W-padR);
-  const lv = myLevels(), vals = [...k.flatMap(r => [r[2],r[3]]), ...MC.band.flatMap(b => [b[0],b[4]])], show = lv.filter(l => l.at > Math.min(...vals)*.85 && l.at < Math.max(...vals)*1.15);
-  let lo = Math.min(...vals, ...show.map(l => l.at)), hi = Math.max(...vals, ...show.map(l => l.at)); const m = (hi-lo)*.05; lo -= m; hi += m; const y = v => (hi-v)/(hi-lo)*(H-padB);
-  const fmt = v => it(v,0), cw = Math.max(1.5, Math.min(14, (x(t0+step)-x(t0))*.7)); let g = "";
-  const ticks = 5; for (let i = 0; i <= ticks; i++) { const v = lo+(hi-lo)*i/ticks, yy = y(v); g += `<path d="M0 ${yy}H${W-padR}" stroke="currentColor" stroke-opacity=".1"/><text x="${W-padR+6}" y="${yy+4}" font-size="11" fill="currentColor" opacity=".6">${fmt(Math.round(v/100)*100)}</text>`; }
-  for (let d = 0; d <= MC.days; d += 7) { const xx = x(now+d*864e5); g += `<path d="M${xx} 0V${H-padB}" stroke="currentColor" stroke-opacity="${d ? .12 : .35}" ${d ? 'stroke-dasharray="2 4"' : ""}/><text x="${xx}" y="${H-8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${d ? (W < 520 ? "+" + d + "g" : "+" + d/7 + (d === 7 ? " settimana" : " sett.")) : "Oggi"}</text>`; }
-  const area = (a,b) => "M" + MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[a])}`).join("L") + "L" + MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[b])}`).reverse().join("L") + "Z";
-  const LM = R.liqmap, lvl = (LM?.levels ?? []).filter(l => l[1] > lo && l[0] < hi), mx = Math.max(1, ...lvl.map(l => Math.max(l[2],l[3]))), bw = (W-padR)*.22;
-  for (const l of lvl) { const y0 = y(l[1]), hgt = Math.max(1.5, y(l[0])-y0-1); for (const [v,col] of [[l[2],"#f6465d"],[l[3],"#2ebd85"]]) if (v > 0) g += `<rect x="${W-padR-v/mx*bw}" y="${y0}" width="${v/mx*bw}" height="${hgt}" fill="${col}" fill-opacity=".38"><title>${col === "#f6465d" ? "Long" : "Short"} liquidati fra ${fmt(l[0])} e ${fmt(l[1])}: ${it(v,0)} BTC</title></rect>`; }
-  g += `<path d="${area(0,4)}" fill="#f7931a" fill-opacity=".14"/><path d="${area(1,3)}" fill="#f7931a" fill-opacity=".3"/><path d="M${MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[2])}`).join("L")}" fill="none" stroke="#f7931a" stroke-width="2" stroke-dasharray="5 5"/>`;
+  const svg = $("cv"), W = svg.clientWidth || 800, H = svg.clientHeight || 420, narrow = W < 560, padR = narrow ? 60 : 78, legW = narrow ? 0 : 150, padB = 26, plotW = W-padR-legW, step = TF === "1d" ? 864e5 : 144e5;
+  const all = c?.k ?? [], now = Date.now(), fullT0 = all.length ? all[0][0] : now-60*864e5, fullT1 = now+MC.days*864e5, def = narrow ? [now-(TF === "1d" ? 35 : 10)*864e5, fullT1] : [fullT0, fullT1];
+  let [t0,t1] = VIEW ?? def; t0 = Math.max(fullT0-step, t0); t1 = Math.min(fullT1, t1); if (t1-t0 < 2*864e5) t1 = t0+2*864e5;
+  const k = all.filter(r => r[0]+step >= t0 && r[0] <= t1), x = t => (t-t0)/(t1-t0)*plotW, dayOf = t => Math.max(0, Math.min(MC.days, (t-now)/864e5));
+  const bandVis = MC.band.map((b,d) => [now+d*864e5, b]).filter(([t]) => t >= t0-864e5 && t <= t1+864e5);
+  const vals = [...k.flatMap(r => [r[2],r[3]]), ...bandVis.flatMap(([,b]) => [b[0],b[4]])], lv = myLevels(), lo0 = Math.min(...vals), hi0 = Math.max(...vals), show = lv.filter(l => l.at > lo0*.97 && l.at < hi0*1.03);
+  let lo = Math.min(lo0, ...show.map(l => l.at)), hi = Math.max(hi0, ...show.map(l => l.at)); const m = (hi-lo)*.06; lo -= m; hi += m; const y = v => (hi-v)/(hi-lo)*(H-padB);
+  const fmt = v => it(v,0), cw = Math.max(1.5, Math.min(16, (x(t0+step)-x(t0))*.7)); let g = `<defs><clipPath id="cvclip"><rect x="0" y="0" width="${plotW}" height="${H-padB}"/></clipPath></defs>`;
+  for (let i = 0; i <= 5; i++) { const v = lo+(hi-lo)*i/5, yy = y(v); g += `<path d="M0 ${yy}H${plotW}" stroke="currentColor" stroke-opacity=".1"/><text x="${plotW+6}" y="${yy+4}" font-size="11" fill="currentColor" opacity=".6">${fmt(Math.round(v/100)*100)}</text>`; }
+  for (let d = 0; d <= MC.days; d += 7) { const tt = now+d*864e5; if (tt < t0 || tt > t1) continue; const xx = x(tt); g += `<path d="M${xx} 0V${H-padB}" stroke="currentColor" stroke-opacity="${d ? .12 : .35}" ${d ? 'stroke-dasharray="2 4"' : ""}/><text x="${xx}" y="${H-8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${d ? (narrow ? "+" + d + "g" : "+" + d/7 + (d === 7 ? " settimana" : " sett.")) : "Oggi"}</text>`; }
+  if (t0 < now) { const span = t1-t0, every = span > 50*864e5 ? 14 : span > 20*864e5 ? 7 : span > 6*864e5 ? 2 : 1; for (let d = Math.ceil((t0-now)/864e5); d < 0; d++) if (-d % every === 0 && -d >= (span > 6*864e5 ? 3 : 1)) { const tt = now+d*864e5; g += `<text x="${x(tt)}" y="${H-8}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".45">${new Date(tt).toLocaleDateString("it-IT",{day:"numeric",month:"short"})}</text>`; } }
+  g += `<g clip-path="url(#cvclip)">`;
+  const LM = R.liqmap, lvl = (LM?.levels ?? []).filter(l => l[1] > lo && l[0] < hi), mx = Math.max(1, ...lvl.map(l => Math.max(l[2],l[3]))), bw = plotW*.2;
+  for (const l of lvl) { const y0 = y(l[1]), hgt = Math.max(1.5, y(l[0])-y0-1); for (const [v,col] of [[l[2],"#f6465d"],[l[3],"#2ebd85"]]) if (v > 0) g += `<rect x="${plotW-v/mx*bw}" y="${y0}" width="${v/mx*bw}" height="${hgt}" fill="${col}" fill-opacity=".35"><title>${col === "#f6465d" ? "Long" : "Short"} liquidati fra ${fmt(l[0])} e ${fmt(l[1])}: ${it(v,0)} BTC</title></rect>`; }
+  const pts = MC.band.map((b,d) => [x(now+d*864e5), b]), area = (a,b2) => "M" + pts.map(([xx,b]) => `${xx} ${y(b[a])}`).join("L") + "L" + pts.map(([xx,b]) => `${xx} ${y(b[b2])}`).reverse().join("L") + "Z";
+  g += `<path d="${area(0,4)}" fill="#f7931a" fill-opacity=".14"/><path d="${area(1,3)}" fill="#f7931a" fill-opacity=".34"/><path d="M${pts.map(([xx,b]) => `${xx} ${y(b[2])}`).join("L")}" fill="none" stroke="#f7931a" stroke-width="2" stroke-dasharray="5 5"/>`;
   for (const r of k) { const up = r[4] >= r[1], col = up ? "#2ebd85" : "#f6465d", xx = x(r[0]+step/2), top = y(Math.max(r[1],r[4])), bh = Math.max(1, Math.abs(y(r[1])-y(r[4])));
-    g += `<g class="cd" data-t="${r[0]}"><path d="M${xx} ${y(r[2])}V${y(r[3])}" stroke="${col}" stroke-width="1.2"/><rect x="${xx-cw/2}" y="${top}" width="${cw}" height="${bh}" fill="${col}" rx="1"/></g>`; }
+    g += `<path d="M${xx} ${y(r[2])}V${y(r[3])}" stroke="${col}" stroke-width="1.2"/><rect x="${xx-cw/2}" y="${top}" width="${cw}" height="${bh}" fill="${col}" rx="1"/>`; }
+  g += `</g>`;
   const tagY = []; for (const l of [...show, {at:MC.p0, t:"Adesso ", c:"currentColor"}]) { let yy = y(l.at); while (tagY.some(v => Math.abs(v-yy) < 15)) yy += 15; tagY.push(yy);
-    g += `<path d="M0 ${y(l.at)}H${W-padR}" stroke="${l.c}" stroke-width="1.5" stroke-dasharray="${l.t === "Adesso " ? "1 4" : "6 4"}" opacity=".9"/><text x="${W-padR-6}" y="${yy-5}" font-size="11" font-weight="700" text-anchor="end" fill="${l.c}">${l.t}${fmt(Math.round(l.at))}</text>`; }
+    g += `<path d="M0 ${y(l.at)}H${plotW}" stroke="${l.c}" stroke-width="1.5" stroke-dasharray="${l.t === "Adesso " ? "1 4" : "6 4"}" opacity=".9"/><text x="${plotW-6}" y="${yy-5}" font-size="11" font-weight="700" text-anchor="end" fill="${l.c}">${l.t}${fmt(Math.round(l.at))}</text>`; }
+  if (legW) { // legenda accanto all'ultimo giorno visibile del ventaglio
+    const d = Math.round(dayOf(Math.min(t1, fullT1))), b = MC.band[d], lx = W-legW+10, row = (yy, sw, t1_, t2_) => `${sw}<text x="${lx+22}" y="${yy}" font-size="11.5" font-weight="700" fill="currentColor">${t1_}</text><text x="${lx+22}" y="${yy+14}" font-size="11" fill="currentColor" opacity=".7">${t2_}</text>`;
+    if (d >= 1) { const cy = Math.min(H-padB-150, Math.max(10, y(b[2])-80));
+      g += `<text x="${lx}" y="${cy}" font-size="11" fill="currentColor" opacity=".7">Fra ${d} ${d === 1 ? "giorno" : "giorni"}:</text>`;
+      g += row(cy+24, `<rect x="${lx}" y="${cy+12}" width="14" height="14" fill="#f7931a" fill-opacity=".34"/>`, "Più probabile", `metà dei casi: ${fmt(Math.round(b[1]/100)*100)}–${fmt(Math.round(b[3]/100)*100)}`);
+      g += row(cy+62, `<rect x="${lx}" y="${cy+50}" width="14" height="14" fill="#f7931a" fill-opacity=".14"/>`, "Meno frequente", `fino a 9 su 10: ${fmt(Math.round(b[0]/100)*100)}–${fmt(Math.round(b[4]/100)*100)}`);
+      g += row(cy+100, `<rect x="${lx}" y="${cy+88}" width="14" height="14" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-dasharray="2 2"/>`, "Raro", "1 caso su 10, fuori");
+      g += row(cy+138, `<path d="M${lx} ${cy+132}h14" stroke="#f7931a" stroke-width="2" stroke-dasharray="4 3"/>`, "Mediana", fmt(Math.round(b[2]/100)*100)); }
+  }
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML = g;
-  const tip = $("cv-tip"), pick = ev => { const r = svg.getBoundingClientRect(), px = (ev.touches?.[0] ?? ev).clientX-r.left, t = t0+px/(W-padR)*(t1-t0);
-    if (t <= now) { const c1 = k.reduce((a,b) => Math.abs(b[0]+step/2-t) < Math.abs(a[0]+step/2-t) ? b : a, k[0]); if (!c1) return; const d = new Date(c1[0]);
-      tip.textContent = d.toLocaleString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"short",...(TF === "4h" ? {hour:"2-digit",minute:"2-digit"} : {})}) + `: apertura ${fmt(c1[1])}, massimo ${fmt(c1[2])}, minimo ${fmt(c1[3])}, chiusura ${fmt(c1[4])} $`; }
-    else { const d = Math.min(MC.days, Math.round((t-now)/864e5)), b = MC.band[d]; tip.textContent = `Fra ${d} ${d === 1 ? "giorno" : "giorni"}: metà dei percorsi fra ${fmt(Math.round(b[1]))} e ${fmt(Math.round(b[3]))} $, 9 su 10 fra ${fmt(Math.round(b[0]))} e ${fmt(Math.round(b[4]))} $.`; } };
-  svg.onmousemove = pick; svg.ontouchstart = pick; svg.ontouchmove = pick;
+  const tip = $("cv-tip"), toT = cx => t0+cx/plotW*(t1-t0), pick = ev => { const rc = svg.getBoundingClientRect(), px = (ev.touches?.[0] ?? ev).clientX-rc.left; if (px > plotW) return; const t = toT(px);
+    if (t <= now) { const c1 = k.reduce((a,b) => Math.abs(b[0]+step/2-t) < Math.abs(a[0]+step/2-t) ? b : a, k[0]); if (!c1) return; const dt = new Date(c1[0]);
+      tip.textContent = dt.toLocaleString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"short",...(TF === "4h" ? {hour:"2-digit",minute:"2-digit"} : {})}) + `: apertura ${fmt(c1[1])}, massimo ${fmt(c1[2])}, minimo ${fmt(c1[3])}, chiusura ${fmt(c1[4])} $`; }
+    else { const d = Math.round(dayOf(t)), b = MC.band[d]; tip.textContent = `Fra ${d} ${d === 1 ? "giorno" : "giorni"}: più probabile fra ${fmt(Math.round(b[1]))} e ${fmt(Math.round(b[3]))} $ (metà dei casi), meno frequente fino a ${fmt(Math.round(b[0]))}–${fmt(Math.round(b[4]))} $ (9 su 10). Fuori: casi rari.`; } };
+  svg.onmousemove = ev => { if (!drag) pick(ev); };
+  /* zoom: rotella o pizzico, trascina per spostare, doppio clic per tornare a tutto */
+  const zoom = (f, cx) => { const tc = toT(cx), a = tc-(tc-t0)*f, b = tc+(t1-tc)*f; VIEW = [a,b]; drawChart(c); };
+  svg.onwheel = ev => { ev.preventDefault(); const rc = svg.getBoundingClientRect(); zoom(ev.deltaY > 0 ? 1.2 : 1/1.2, Math.min(plotW, ev.clientX-rc.left)); };
+  let drag = null, pinch = null;
+  svg.onpointerdown = ev => { if (ev.pointerType === "touch") return; drag = {x:ev.clientX, t0, t1}; svg.setPointerCapture(ev.pointerId); };
+  svg.onpointermove = ev => { if (!drag) return; const dt = (drag.x-ev.clientX)/plotW*(drag.t1-drag.t0); VIEW = [drag.t0+dt, drag.t1+dt]; drawChart(c); };
+  svg.onpointerup = svg.onpointercancel = () => { drag = null; };
+  svg.ondblclick = () => { VIEW = null; drawChart(c); };
+  svg.ontouchstart = ev => { if (ev.touches.length === 2) { const [a,b] = ev.touches; pinch = {d:Math.abs(a.clientX-b.clientX), cx:(a.clientX+b.clientX)/2-svg.getBoundingClientRect().left, t0, t1}; } else pick(ev); };
+  svg.ontouchmove = ev => { if (ev.touches.length === 2 && pinch) { ev.preventDefault(); const [a,b] = ev.touches, f = pinch.d/Math.max(20, Math.abs(a.clientX-b.clientX)), tc = pinch.t0+pinch.cx/plotW*(pinch.t1-pinch.t0); VIEW = [tc-(tc-pinch.t0)*f, tc+(pinch.t1-tc)*f]; drawChart(c); } else pick(ev); };
+  svg.ontouchend = () => { pinch = null; };
+  $("cv-zoom").hidden = false; $("cv-reset").disabled = !VIEW;
 }
 function chartText(c) { const p0 = () => MC.p0;
   const b = MC.band[MC.days], b2 = MC.band[14], f = v => usd(Math.round(v/50)*50), pc = v => pct(v*100), lv = myLevels(), lines = [];
-  lines.push(el("p",{},`Con la volatilità di oggi, fra 3 settimane metà dei percorsi finisce fra ${f(b[1])} e ${f(b[3])}, e 9 su 10 fra ${f(b[0])} e ${f(b[4])}. Fra 2 settimane: metà fra ${f(b2[1])} e ${f(b2[3])}.`));
+  lines.push(el("p",{},`Fra 3 settimane: più probabile fra ${f(b[1])} e ${f(b[3])} (metà dei casi), meno frequente fino a ${f(b[0])} e ${f(b[4])} (9 casi su 10). Fuori da lì, casi rari: 1 su 10. Fra 1 settimana: più probabile fra ${f(MC.band[7][1])} e ${f(MC.band[7][3])}.`));
   for (const l of lv) { const p = MC.touch(l.at); lines.push(el("p",{},`${l.t.trim()} a ${f(l.at)}: il prezzo ci arriva ${p < .005 ? "in meno di 1 percorso su 200" : "in circa il " + pc(p) + " dei percorsi"} nelle prossime 3 settimane.`)); }
-  lines.push(el("p",{className:"how"},`Come è fatto: ${it(MC.n,0)} percorsi costruiti con pezzi di 3 giorni dei movimenti veri di Bitcoin a partire ${del(day(MC.since))}, senza aggiungere una tendenza al rialzo o al ribasso, con la volatilità degli ultimi 30 giorni. Poi il ventaglio è allargato quanto serve perché, sullo storico dal 2023, il prezzo vero sia rimasto dentro la fascia «9 su 10» davvero 9 volte su 10${R.verifica?.byH ? ". Ogni mattina il report controlla le proiezioni passate e corregge l’allargamento" : ""}. Non è una previsione: dice quanto il prezzo si muove di solito, non dove andrà. Le probabilità di toccare un livello usano le chiusure giornaliere: durante il giorno il prezzo si muove di più, quindi nella realtà sono un po’ più alte. Candele: ${c?.src ?? "non disponibili, uso solo lo storico giornaliero"}${c ? ", scaricate alle " + new Date(c.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) : ""}.`));
+  lines.push(el("p",{className:"how"},`Come è fatto: ${it(MC.n,0)} percorsi costruiti con pezzi di 3 giorni dei movimenti veri di Bitcoin a partire ${del(day(MC.since))}, senza aggiungere una tendenza al rialzo o al ribasso, ${MC.dvol ? "con la volatilità che il mercato delle opzioni si aspetta oggi (Deribit, " + Math.round(MC.dvol) + ")" : "con la volatilità degli ultimi 30 giorni"}. Le due fasce sono poi corrette con i dati: sullo storico dal 2023 (circa 715 casi per orizzonte) la fascia «più probabile» ha contenuto il prezzo metà delle volte e quella «meno frequente» 9 volte su 10${R.verifica?.byH ? "; ogni mattina il report ricontrolla le proiezioni passate e ritocca le fasce" : ""}. Perché il ventaglio è largo: dopo i crolli di inizio dicembre la volatilità attesa è alta, e Bitcoin in tre settimane può muoversi davvero tanto. Non è una previsione: dice quanto il prezzo si muove di solito, non dove andrà. Le probabilità di toccare un livello usano le chiusure giornaliere: durante il giorno il prezzo si muove di più, quindi nella realtà sono un po’ più alte. Candele: ${c?.src ?? "non disponibili, uso solo lo storico giornaliero"}${c ? ", scaricate alle " + new Date(c.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) : ""}.`));
   const LM = R.liqmap; if (LM?.levels?.length) { const k = n => it(n,0) + " BTC", at = new Date(LM.at), b1 = LM.bigLong, b2 = LM.bigShort, d = l => pct(100*Math.abs((l[0]+l[1])/2/p0()-1));
     lines.unshift(el("div",{className:"rev"},el("h3",{},"Dove salterebbero le posizioni con la leva",info("liquidazione","la liquidazione")),
       el("p",{textContent:`Barre rosse a destra nel grafico: long che verrebbero liquidati se il prezzo scende lì. Barre verdi: short liquidati se sale. Sono posizioni vere di Hyperliquid, lette una per una da ${it(LM.accounts,0)} conti pubblici alle ${at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})} ${del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"}))}${LM.coverage ? `: coprono circa il ${pct(100*LM.coverage)} delle posizioni aperte su Hyperliquid` : ""}, che a sua volta è solo una parte del mercato.`}),
       el("p",{textContent:`Entro il 15% dal prezzo, in tutto ${k(LM.longBelow)} di long sotto e ${k(LM.shortAbove)} di short sopra. ` + (b1 ? `Gruppo più grande di long: fra ${usd(b1[0])} e ${usd(b1[1])}, ${k(b1[2])}, ${d(b1)} sotto. ` : "") + (b2 ? `Gruppo più grande di short: fra ${usd(b2[0])} e ${usd(b2[1])}, ${k(b2[3])}, ${d(b2)} sopra. ` : "") + "Il prezzo tende a farsi attirare da questi gruppi, perché lì si concentrano ordini forzati; non è detto che ci arrivi."})));
   }
-  const V = R.verifica; if (V?.byH) { const t = Object.entries(V.byH).map(([h,x]) => `a ${h} ${h === "1" ? "giorno" : "giorni"} ${pct(100*x.in90)} su ${x.n}`).join(", "); lines.splice(-1,0,el("p",{},"Quante volte il prezzo vero è finito dentro la fascia «9 su 10» nelle verifiche fatte finora: " + t + ".")); }
+  const V = R.verifica; if (V?.byH && Object.keys(V.byH).length) { const t = Object.entries(V.byH).map(([h,x]) => `a ${h} ${h === "1" ? "giorno" : "giorni"} ${pct(100*x.in90)} su ${x.n}`).join(", "); lines.splice(-1,0,el("p",{},"Quante volte il prezzo vero è finito dentro la fascia «9 su 10» nelle verifiche fatte finora: " + t + ".")); }
   if (V?.review?.length) lines.unshift(el("div",{className:"rev"},el("h3",{textContent:"Com’è andata ieri"}),el("ul",{},...V.review.map(t => el("li",{textContent:t})))));
   $("cv-txt").replaceChildren(...lines);
 }
-document.querySelectorAll(".ch-tf button").forEach(b => b.onclick = () => { TF = b.dataset.tf; document.querySelectorAll(".ch-tf button").forEach(o => o.setAttribute("aria-pressed", o === b)); renderChart(); });
+const zoomBy = f => { const c = CANDLES[TF], now = Date.now(), all = c?.k ?? [], [a,b] = VIEW ?? [all.length ? all[0][0] : now-60*864e5, now+21*864e5], m = (a+b)/2; VIEW = f ? [m-(m-a)*f, m+(b-m)*f] : null; drawChart(c); };
+$("cv-plus").onclick = () => zoomBy(1/1.5); $("cv-minus").onclick = () => zoomBy(1.5); $("cv-reset").onclick = () => zoomBy(0); document.querySelectorAll(".ch-tf button").forEach(b => b.onclick = () => { TF = b.dataset.tf; VIEW = null; document.querySelectorAll(".ch-tf button").forEach(o => o.setAttribute("aria-pressed", o === b)); renderChart(); });
 /* ---------- aggiornare l’analisi: confronta i dati di prima con quelli nuovi e dice solo le novità grosse ---------- */
 const snap = () => { const sig = R.groups.flatMap(g => g.rows).reduce((a,r) => (a[r[3]] = (a[r[3]] ?? 0)+1, a), {});
   return {at:Date.now(), price:LIVE.price || price, fund:LIVE.fund, oi:(LIVE.oiB ?? 0)+(LIVE.oiY ?? 0)+(LIVE.oi ?? 0), ls:LIVE.ls?.acc ?? LIVE.ls?.by, dvol:LIVE.dvol, upd:R.updated, head:R.headline, up:sig.up ?? 0, down:sig.down ?? 0}; };

@@ -199,10 +199,10 @@ def build(force=False):
             if row[0] == 'Prezzo diviso media': m = r['price']/r['realized']; row[1] = it(m, 2); row[3] = 'up' if m < 1 else 'down' if m > 2.5 else 'neutral'
     P, M = r['price'], r['realized']; gap = 100*(1-P/M)
     if P < M:
-        r['headline'] = 'Bitcoin vale meno di quanto il mercato lo ha pagato in media'
+        r['headline'] = f'Bitcoin vale il {it(round(gap))}% in meno di quanto il mercato lo ha pagato in media'
         r['summary'] = f'Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media {usd(M)}. Oggi vale {usd(P)}, {art(round(gap))}% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.'
     else:
-        r['headline'] = 'Bitcoin vale più di quanto il mercato lo ha pagato in media'
+        r['headline'] = f'Bitcoin vale il {it(round(-gap))}% in più di quanto il mercato lo ha pagato in media'
         r['summary'] = f'Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media {usd(M)}. Oggi vale {usd(P)}, {art(round(-gap))}% in più. Gli ingressi proposti sono sotto la media: entrerebbero solo con un ribasso.'
     pro, con = [], []
     (pro if P < M else con).append('Prezzo sotto la media pagata dal mercato: dal 2012 solo in cinque ribassi.' if P < M else f'Prezzo sopra la media pagata dal mercato del {it(round(-gap))}%.')
@@ -263,19 +263,23 @@ def avvisi(r, old_price, why):
     crossed = [l for l in r['levels'] if old_price > l['price'] >= r['price']]
     for l in crossed: telegram(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
     if why.startswith('movimento'):
-        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
+        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
-        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
+        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
 
 def extra(r):
-    out = ''
-    v = r.get('verifica') or {}
+    """Tre scenari plausibili a 7 giorni, dai movimenti passati di Bitcoin: la fascia centrale contiene metà dei casi, ognuno dei due lati un quarto."""
+    out, v, m = '', r.get('verifica') or {}, r.get('liqmap') or {}
     if v.get('band') and len(v['band']) > 7:
-        b = v['band'][7]; out += f"\nFra 7 giorni, con la volatilità di oggi: metà dei percorsi fra {usd(b[1])} e {usd(b[3])}, 9 su 10 fra {usd(b[0])} e {usd(b[4])}. Non è una previsione."
-    m = r.get('liqmap') or {}
-    if m.get('bigLong'): out += f"\nLong da liquidare (Hyperliquid): il gruppo più grande è fra {usd(m['bigLong'][0])} e {usd(m['bigLong'][1])}, {it(m['bigLong'][2])} BTC."
-    if m.get('bigShort'): out += f"\nShort da liquidare: il gruppo più grande è fra {usd(m['bigShort'][0])} e {usd(m['bigShort'][1])}, {it(m['bigShort'][3])} BTC."
+        b = v['band'][7]; r100 = lambda x: usd(round(x/100)*100)
+        bl, bs = m.get('bigLong'), m.get('bigShort')
+        out += '\n\n<b>Scenari plausibili a 7 giorni</b> (dai dati, non sono previsioni):'
+        out += f"\n🟢⬆️ <b>Rialzo</b>, 1 caso su 4: sopra {r100(b[3])}, fino a circa {r100(b[4])} nei casi più forti."
+        out += f"\n🟡↔️ <b>Laterale</b>, 1 caso su 2: fra {r100(b[1])} e {r100(b[3])}, centro {r100(b[2])}."
+        out += f"\n🔴⬇️ <b>Ribasso</b>, 1 caso su 4: sotto {r100(b[1])}, fino a circa {r100(b[0])} nei casi più forti."
+        P = r['price']; d = lambda l: it(100*abs((l[0]+l[1])/2/P-1), 1) + '%'
+        if bl or bs: out += '\n\n<b>Liquidazioni più vicine</b> (posizioni vere su Hyperliquid):' + (f"\n🧲 short fra {usd(bs[0])} e {usd(bs[1])}, {it(bs[3])} BTC, {d(bs)} sopra" if bs else '') + (f"\n🧲 long fra {usd(bl[0])} e {usd(bl[1])}, {it(bl[2])} BTC, {d(bl)} sotto" if bl else '') + '\nIl prezzo spesso va a cercare questi gruppi; non è detto che ci arrivi.'
     return out
 
 def due():

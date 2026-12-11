@@ -13,8 +13,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, 'previsioni.json')
 QS = (.05, .25, .5, .75, .95)
 HORIZONS = (1, 7, 14, 21)
-# Allargamento del ventaglio per avere davvero 9 su 10 dentro: misurato sullo storico dal 2023 (480 casi per orizzonte).
-KH0 = {'1': 1.16, '7': 1.23, '14': 1.42, '21': 1.55}
+# Base: volatilità attesa di Deribit (DVOL). Verificato sullo storico dal 2023 (circa 715 casi per orizzonte):
+# di quanto va allargata (o stretta) la fascia esterna perché contenga davvero 9 casi su 10, e quella interna perché ne contenga metà.
+# Le code di Bitcoin sono più pesanti del centro: fuori si allarga, dentro si stringe.
+K90_0 = {'1': .97, '7': .96, '14': 1.08, '21': 1.24}
+K50_0 = {'1': 1.07, '7': .88, '14': .86, '21': .82}
 
 def k_at(kh, d):
     hs = [1, 7, 14, 21]
@@ -23,11 +26,11 @@ def k_at(kh, d):
         if d <= b: return kh[str(a)] + (kh[str(b)]-kh[str(a)])*(d-a)/(b-a)
     return kh['21']
 
-def widen(band, kh):
+def widen(band, k90, k50):
     out = []
     for d, row in enumerate(band):
-        k, m = k_at(kh, d), row[2]
-        out.append([round(m*math.exp(k*math.log(x/m))) if x > 0 and m > 0 else x for x in row])
+        m, ks = row[2], (k_at(k90, d), k_at(k50, d), 1, k_at(k50, d), k_at(k90, d))
+        out.append([round(m*math.exp(k*math.log(x/m))) if x > 0 and m > 0 else x for x, k in zip(row, ks)])
     return out
 
 def returns(hist, since='2022-01-01'):
@@ -54,7 +57,7 @@ def realized_sig(hist, n=30):
 
 def load():
     if os.path.exists(FILE): return json.load(open(FILE))
-    return {'kh': dict(KH0), 'items': [], 'checks': []}
+    return {'k90': dict(K90_0), 'k50': dict(K50_0), 'items': [], 'checks': []}
 
 def check(data, closes):
     """Confronta le proiezioni passate con le chiusure vere. Il giorno h è la chiusura del giorno (data + h - 1)."""
@@ -70,17 +73,16 @@ def check(data, closes):
     data['checks'] = data['checks'][-400:]
 
 def calibrate(data):
-    """Ritocca l'allargamento di ogni orizzonte al massimo una volta al giorno, guardando gli ultimi 60 controlli."""
-    kh = data.setdefault('kh', dict(KH0)); out = {}
+    """Ritocca le due fasce di ogni orizzonte al massimo una volta al giorno, guardando gli ultimi 60 controlli."""
+    k90 = data.setdefault('k90', dict(K90_0)); k50 = data.setdefault('k50', dict(K50_0)); out = {}
     for h in HORIZONS:
         rec = [c for c in data['checks'] if c['h'] == h][-60:]
         if len(rec) < 10: continue
-        cov90 = sum(c['in90'] for c in rec)/len(rec); out[h] = {'n': len(rec), 'cov90': round(cov90, 3), 'cov50': round(sum(c['in50'] for c in rec)/len(rec), 3)}
+        c90 = sum(c['in90'] for c in rec)/len(rec); c50 = sum(c['in50'] for c in rec)/len(rec); out[h] = {'n': len(rec), 'cov90': round(c90, 3), 'cov50': round(c50, 3)}
         if data.get('calibrated') != date.today().isoformat():
-            k = kh[str(h)]
-            if cov90 < .85: k *= 1.04
-            elif cov90 > .95: k *= .97
-            kh[str(h)] = round(min(2.0, max(.8, k)), 3)
+            h_ = str(h)
+            k90[h_] = round(min(2.0, max(.7, k90[h_]*(1.04 if c90 < .85 else .97 if c90 > .95 else 1))), 3)
+            k50[h_] = round(min(2.0, max(.5, k50[h_]*(1.04 if c50 < .42 else .97 if c50 > .58 else 1))), 3)
     data['calibrated'] = date.today().isoformat()
     return out or None
 
@@ -123,9 +125,9 @@ def gate(get):
 def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None):
     data = load(); closes = dict(hist)
     check(data, closes); stats = calibrate(data)
-    data.setdefault('kh', dict(KH0)); data.pop('k', None)
-    sig = realized_sig(hist)
-    band = widen(project(hist, p0, sig, seed=int(p0)), data['kh'])
+    data.setdefault('k90', dict(K90_0)); data.setdefault('k50', dict(K50_0)); data.pop('k', None); data.pop('kh', None)
+    sig = dvol/100/math.sqrt(365) if dvol else realized_sig(hist)
+    band = widen(project(hist, p0, sig, seed=int(p0)), data['k90'], data['k50'])
     rev = review(data, ohlc, oi_hist, fund, events)
     if gt:
         tot = gt['long_liq'] + gt['short_liq']; mil = lambda x: f'{x/1e6:.1f} milioni $'.replace('.', ',') if x >= 1e6 else f'{x/1e3:.0f} mila $'
@@ -134,7 +136,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None)
         if prev is not None: rev.append(f"Conti long ogni conto short (Gate.io): ieri {num(prev, 2)}, oggi {num(gt['lsr'], 2)}.")
         data.setdefault('crowd', {})[today] = gt['lsr']; data['crowd'] = dict(sorted(data['crowd'].items())[-90:])
     old_map = data.get('map')
-    if old_map and ohlc and len(ohlc) >= 2:
+    if old_map and ohlc and len(ohlc) >= 2 and (old_map.get('at') or '')[:10] < today:
         y = ohlc[-2]
         for side, key, hit in (('long', 'bigLong', lambda l: y['l'] <= l[1]), ('short', 'bigShort', lambda l: y['h'] >= l[0])):
             l = old_map.get(key)
@@ -148,4 +150,4 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None)
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'kh': data['kh'], 'sig': round(sig, 5), 'dvol': dvol, 'stats': stats, 'byH': by_h, 'review': rev, 'band': band, 'date': today}
+    return {'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': band, 'date': today}
