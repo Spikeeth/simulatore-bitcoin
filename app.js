@@ -120,12 +120,12 @@ function warnings(e) {
 /* ---------- disegni ---------- */
 const svgText = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function drawDive() { SVG = true; try {
-  const s = $("dive"), W = s.clientWidth, H = s.clientHeight; if (!W) return; let top, bot; const open = Boolean(S.opened), small = W < 700, lead = document.querySelector(".lead").getBoundingClientRect().bottom-s.getBoundingClientRect().top, v = R.series.map(x => x[1]), hi = Math.max(...v), lo = 36000; top = small ? lead+44 : H*.2; bot = small ? H-190 : H*.84;
+  const s = $("dive"), W = s.clientWidth, H = s.clientHeight; if (!W) return; let top, bot; const open = Boolean(S.opened), small = W < 700, lead = document.querySelector(".lead").getBoundingClientRect().bottom-s.getBoundingClientRect().top, v = R.series.map(x => x[1]), hi = Math.max(...v), lo = 36000; if (LIVE.price) { if (R.series.at(-1)[0] === new Date().toISOString().slice(0,10)) v[v.length-1] = LIVE.price; else v.push(LIVE.price); } /* l’ultimo punto è il prezzo dal vivo */ top = small ? lead+44 : H*.2; bot = small ? H-190 : H*.84;
   const noteH = document.querySelector(".hero .note").offsetHeight, room = noteH+190, inner = document.querySelector(".hero .in"); if (!small) bot = Math.min(bot,H-noteH-60);
   { const fr = (hi-R.realized)/(hi-lo), need = lead+34; if (need+room > H) { inner.style.minHeight = Math.ceil(need+room)+"px"; return; } if (top+(bot-top)*fr < need) top = Math.max(0,(need-bot*fr)/(1-fr)); } /* il testo resta sempre sopra la linea bianca: se serve, l’onda si abbassa e la sezione si allunga */ /* il testo resta sempre sopra la linea bianca */
   const y = p => top+(bot-top)*(hi-p)/(hi-lo), x0 = small ? 16 : Math.max(W*.5,Math.min(660,W*.56)), x1 = small ? W*.65 : W-Math.max(W*.05,16)-130, x = i => x0+(x1-x0)*i/(v.length-1), w = y(R.realized); $("hero").style.setProperty("--surf",w+"px");
   const d = v.map((p,i) => (i ? "L" : "M")+x(i).toFixed(1)+" "+y(p).toFixed(1)).join(""), tx = x1, ty = y(v.at(-1));
-  s.innerHTML = `<path d="M0 ${w}h${W}" stroke="#fff" stroke-width="2.5"/>` + (open ? `<path id="path" d="${d}" fill="none" stroke="#f7931a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><g id="tip"><text class="lab" x="${tx+30}" y="${ty-3}">Oggi</text><text class="lab" x="${tx+30}" y="${ty+17}" style="font-size:18px;font-weight:750">${usd(R.price)}</text>${coin(tx,ty)}</g><text class="sky" x="${x0}" y="${y(Math.max(...v.slice(0,12)))-12}">${svgText(day(R.series[0][0]).replace(/ \d{4}$/,""))}, ${usd(v[0])}</text>` : `<g class="float">${coin(small ? W*.6 : W*.72,w-(small ? 30 : 44),small ? 46 : 74)}<rect x="${(small ? W*.6 : W*.72)-90}" y="${w+1}" width="180" height="60" fill="url(#wet)" clip-path="url(#disc)" class="float-clip"/><defs><linearGradient id="wet" x2="0" y2="1"><stop stop-color="#0f7d91" stop-opacity=".6"/><stop offset="1" stop-color="#0c6c84"/></linearGradient><clipPath id="disc"><circle cx="${small ? W*.6 : W*.72}" cy="${w-(small ? 30 : 44)}" r="${small ? 48 : 76}"/></clipPath></defs></g>`);
+  s.innerHTML = `<path d="M0 ${w}h${W}" stroke="#fff" stroke-width="2.5"/>` + (open ? `<path id="path" d="${d}" fill="none" stroke="#f7931a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><g id="tip"><text class="lab" x="${tx+30}" y="${ty-3}">${LIVE.price ? "Adesso" : "Oggi"}</text><text class="lab" x="${tx+30}" y="${ty+17}" style="font-size:18px;font-weight:750">${usd(price)}</text>${coin(tx,ty)}</g><text class="sky" x="${x0}" y="${y(Math.max(...v.slice(0,12)))-12}">${svgText(day(R.series[0][0]).replace(/ \d{4}$/,""))}, ${usd(v[0])}</text>` : `<g class="float">${coin(small ? W*.6 : W*.72,w-(small ? 30 : 44),small ? 46 : 74)}<rect x="${(small ? W*.6 : W*.72)-90}" y="${w+1}" width="180" height="60" fill="url(#wet)" clip-path="url(#disc)" class="float-clip"/><defs><linearGradient id="wet" x2="0" y2="1"><stop stop-color="#0f7d91" stop-opacity=".6"/><stop offset="1" stop-color="#0c6c84"/></linearGradient><clipPath id="disc"><circle cx="${small ? W*.6 : W*.72}" cy="${w-(small ? 30 : 44)}" r="${small ? 48 : 76}"/></clipPath></defs></g>`);
   const p = $("path"); if (p) s.style.setProperty("--len",p.getTotalLength());
   } finally { SVG = false; }
 }
@@ -187,7 +187,7 @@ function renderBalance() { // il conto dei segnali di oggi, senza pesi nascosti
 }
 function renderReport() {
   const open = S.opened === R.updated, at = new Date(R.updated); $("water").textContent = "Linea bianca: media pagata dal mercato, " + usd(R.realized); $("when").textContent = "Dati delle " + at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) + " del " + at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"}) + ", ora italiana";
-  $("r-title").textContent = R.headline; $("r-sum").textContent = R.summary; $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = R.summary; }
+  $("r-title").textContent = R.headline; $("r-sum").textContent = sumText(); $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = sumText(); }
   $("groups").replaceChildren(...R.groups.map(g => el("div",{className:stale(g) ? "old" : ""},el("h3",{},g.name,el("small",{textContent:stamp(g)})),el("dl",{},...g.rows.map(([a,b,c,l]) => el("div",{},el("dt",{textContent:a}),el("dd",{className:"num",textContent:b}),l ? el("span",{className:"lean "+l,textContent:LEAN[l]}) : "",el("small",{textContent:c})))))));
   renderBalance();
   for (const k of ["pro","con","unknown"]) $(k).replaceChildren(...R[k].map(t => el("li",{textContent:t}))); $("sources").textContent = "Fonti: " + R.sources;
@@ -395,7 +395,21 @@ async function renderDca() {
 const busy = () => { const a = document.activeElement; return dragging || (a && (a.closest(".alerts") || a.closest("#low-out") || a.closest("#lower"))); };
 const ask = (url, body) => fetch(url,{cache:"no-store",signal:AbortSignal.timeout(8000),...(body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {})}).then(r => { if (!r.ok) throw 0; return r.json(); });
 let LIVE = {};
-async function livePrice() { try { const p = Number((await ask("https://api.exchange.coinbase.com/products/BTC-USD/ticker")).price); if (good(p)) { if (S.eur) ask("https://api.exchange.coinbase.com/products/BTC-EUR/ticker").then(x => { const e = Number(x.price); if (good(e)) { const was = FX.rate; FX = {rate:p/e, at:"", live:true}; if (!was) render(); renderFx(); } }).catch(() => {}); price = p; LIVE.price = p; LIVE.at = new Date(); if (!busy()) refresh(); renderLive(); } } catch {} }
+/* Il riassunto del report usa il prezzo dal vivo, quando c’è. */
+function sumText() { if (!LIVE.price) return R.summary; const g = Math.round(100*Math.abs(1-LIVE.price/R.realized)), a = /^(8|11)$/.test(String(g)) ? "l’" + g : "il " + g;
+  return R.summary.replace(/Oggi vale [\d.]+\u00a0\$, (l’|il )\d+% in (meno|più)\./, "Adesso vale " + usd(Math.round(LIVE.price)) + ", " + a + "% in " + (LIVE.price < R.realized ? "meno" : "più") + "."); }
+let drawnAt = 0;
+const SOURCES = [["Coinbase","https://api.exchange.coinbase.com/products/BTC-USD/ticker",x => x.price],["Binance","https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT",x => x.price],["Kraken","https://api.kraken.com/0/public/Ticker?pair=XBTUSD",x => Object.values(x.result)[0].c[0]]];
+async function livePrice() { // prova le fonti una dopo l’altra: basta che una risponda
+  for (const [name,url,get] of SOURCES) { try { const p = Number(get(await ask(url))); if (!good(p)) continue;
+    price = p; LIVE.price = p; LIVE.src = name; LIVE.at = new Date(); if (!busy()) refresh(); renderLive();
+    if (S.opened) { $("summary").textContent = sumText(); $("r-sum").textContent = sumText(); }
+    $("livep").textContent = "Prezzo dal vivo: " + usd(p) + ", alle " + LIVE.at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + " (" + name + ")";
+    if (S.opened && !$("start").disabled && Math.abs(p/(drawnAt || 1)-1) > .001) { drawnAt = p; drawDive(); }
+    if (S.eur) ask("https://api.exchange.coinbase.com/products/BTC-EUR/ticker").then(x => { const e = Number(x.price); if (good(e)) { const was = FX.rate; FX = {rate:p/e, at:"", live:true}; if (!was) render(); renderFx(); } }).catch(() => {});
+    return; } catch {} }
+  $("livep").textContent = "Prezzo dal vivo non disponibile: uso quello del report.";
+}
 async function liveMarket() {
   const [bn, hl, dv] = await Promise.allSettled([ask("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"), ask("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"}), ask("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" + Date.now() + "&start_timestamp=" + (Date.now()-864e5))]);
   if (bn.status === "fulfilled") LIVE.binance = Number(bn.value.price);
@@ -405,7 +419,7 @@ async function liveMarket() {
 }
 function renderLive() { // una sezione in cima al report, solo con i dati che sono davvero arrivati
   const rows = [], it2 = (n,d) => n.toLocaleString("it-IT",{minimumFractionDigits:d,maximumFractionDigits:d});
-  if (LIVE.price) rows.push(["Prezzo adesso",usd(LIVE.price),"Coinbase, si aggiorna ogni 10 secondi.","neutral"]);
+  if (LIVE.price) rows.push(["Prezzo adesso",usd(LIVE.price),(LIVE.src ?? "Coinbase") + ", si aggiorna ogni 10 secondi.","neutral"]);
   if (LIVE.price && LIVE.binance) { const pr = 100*(LIVE.price/LIVE.binance-1); rows.push(["Coinbase premium",(pr > 0 ? "+" : "")+it2(pr,3)+"%","Differenza fra il prezzo su Coinbase, dove comprano fondi e americani, e su Binance. " + (pr > .05 ? "Positivo: gli americani comprano di più." : pr < -.05 ? "Negativo: gli americani vendono di più." : "Quasi zero: nessuna spinta chiara."), pr > .05 ? "up" : pr < -.05 ? "down" : "neutral"]); }
   if (LIVE.fund !== undefined) rows.push(["Funding, all’ora",it2(100*LIVE.fund,4)+"%","Hyperliquid. Quanto pagano quelli al rialzo a quelli al ribasso. " + (LIVE.fund < 0 ? "Sotto zero: paura, spesso un segnale contrario." : LIVE.fund > 3e-5 ? "Molto alto: euforia, spesso prima di un calo." : "Basso: né euforia né panico."), LIVE.fund < 0 ? "up" : LIVE.fund > 3e-5 ? "down" : "neutral"]);
   if (LIVE.oi) rows.push(["Posizioni aperte con la leva",it2(LIVE.oi,0)+" BTC","Hyperliquid. Più sono, più il prezzo può muoversi di colpo per chiusure forzate.","neutral"]);
