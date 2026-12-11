@@ -54,8 +54,10 @@ def bitcoin():
     top = max(hist, key=lambda r: float(r['PriceUSD']))
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
     if price > tp: tp, td = price, days[-1][0]
-    d1 = 100*(price/prev-1); wd = drops[worst]
-    rows = [['Prezzo', usd(price), sign(round(d1)) + '% da ieri. ' + ('Nel breve il prezzo sale.' if d1 > 2 else 'Nel breve il prezzo scende.' if d1 < -2 else 'Poco mosso rispetto a ieri.'), 'up' if d1 > 2 else 'down' if d1 < -2 else 'neutral'],
+    try: d1 = float(get('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT')['priceChangePercent'])
+    except Exception: d1 = 100*(price/prev-1)
+    wd = drops[worst]
+    rows = [['Prezzo', usd(price), sign(d1, 1) + '% in 24 ore. ' + ('Nel breve il prezzo sale.' if d1 > 2 else 'Nel breve il prezzo scende.' if d1 < -2 else 'Poco mosso rispetto a ieri.'), 'up' if d1 > 2 else 'down' if d1 < -2 else 'neutral'],
             ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
             ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.', 'neutral'],
             ['Giorno peggiore del mese', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
@@ -114,9 +116,19 @@ def fred(series, start):
     out = [(r[0], float(r[1])) for r in list(csv.reader(io.StringIO(t)))[1:] if r[1] not in ('', '.')]
     return out
 
+def yahoo(sym):
+    d = get(f'https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1mo&interval=1d')['chart']['result'][0]
+    ts, cl = d['timestamp'], d['indicators']['quote'][0]['close']; pts = [(datetime.fromtimestamp(t, UTC).date().isoformat(), c) for t, c in zip(ts, cl) if c]
+    return pts
+
 def borsa():
+    try: return _borsa(fred)
+    except Exception:
+        return _borsa(lambda sid, start: yahoo({'SP500': '%5EGSPC', 'NASDAQCOM': '%5EIXIC', 'DGS10': '%5ETNX'}[sid]))
+
+def _borsa(src):
     start = (date.today()-timedelta(days=20)).isoformat()
-    sp, nq, y = fred('SP500', start), fred('NASDAQCOM', start), fred('DGS10', start)
+    sp, nq, y = src('SP500', start), src('NASDAQCOM', start), src('DGS10', start)
     ch = lambda s: 100*(s[-1][1]/s[-2][1]-1)
     L = lambda c: 'up' if c >= 1 else 'down' if c <= -1 else 'neutral'; dy = y[-1][1]-y[0][1]
     rows = [['S&P 500', it(sp[-1][1]), sign(ch(sp), 1) + '% nell’ultima seduta. Bitcoin spesso segue la Borsa americana.', L(ch(sp))],
@@ -126,7 +138,8 @@ def borsa():
 
 def economia(events):
     start = (date.today()-timedelta(days=450)).isoformat()
-    lo, hi, cpi = fred('DFEDTARL', start), fred('DFEDTARU', start), fred('CPIAUCSL', start)
+    try: lo, hi, cpi = fred('DFEDTARL', start), fred('DFEDTARU', start), fred('CPIAUCSL', start)
+    except Exception: return economia_bls(events)
     moved = hi[-1][1]-hi[-60][1] if len(hi) > 60 else 0
     yoy = 100*(cpi[-1][1]/cpi[-13][1]-1); m = date.fromisoformat(cpi[-1][0])
     nxt = [datetime.fromisoformat(e['update_at'].replace('Z', '+00:00')) for e in events if e['update_at'] > datetime.now(UTC).isoformat()]
@@ -148,6 +161,17 @@ def sentimento():
         rows.append(['Forza del dollaro', sign(ch, 1) + '%', 'Variazione in sei settimane. ' + ('Quando il dollaro si rafforza, di solito Bitcoin soffre.' if ch > 1 else 'Un dollaro più debole di solito aiuta Bitcoin.' if ch < -1 else 'Quasi fermo.'), 'down' if ch > 1 else 'up' if ch < -1 else 'neutral'])
     except Exception: pass
     return dict(rows=rows)
+
+def economia_bls(events):
+    # FRED non risponde: inflazione dal Bureau of Labor Statistics; i tassi Fed restano quelli dell'ultimo report, con la loro data
+    d = get('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0')['Results']['series'][0]['data']
+    cur, prev = d[0], next(x for x in d if x['year'] == str(int(d[0]['year'])-1) and x['period'] == d[0]['period'])
+    yoy = 100*(float(cur['value'])/float(prev['value'])-1); m = int(cur['period'][1:])
+    old = json.load(open(REPORT)); rows = [r for g in old['groups'] if g['name'] == 'Economia' for r in g['rows'] if r[0] == 'Tassi Fed']
+    rows.append(['Inflazione USA', it(yoy, 1) + '%', f'{MESI[m-1]}, annua (BLS). La Fed punta al 2%: ' + ('se resta alta, i tassi restano alti più a lungo.' if yoy > 3 else 'vicina all’obiettivo, spazio per tassi più bassi.' if yoy < 2.5 else 'non lontana dall’obiettivo.'), 'down' if yoy > 3 else 'up' if yoy < 2.5 else 'neutral'])
+    nxt = [datetime.fromisoformat(e['update_at'].replace('Z', '+00:00')) for e in events if e['update_at'] > datetime.now(UTC).isoformat()]
+    if nxt: rows.append(['Prossime date', ', '.join(str(x.astimezone(ROME).day) for x in nxt[:3]) + ' ' + MESI[nxt[0].astimezone(ROME).month-1], 'Lavoro, inflazione, decisione Fed. In quei giorni il prezzo si muove di più, in un senso o nell’altro.', 'neutral'])
+    return dict(moved=0, yoy=yoy, rows=rows)
 
 def build(force=False):
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']
@@ -199,7 +223,7 @@ def build(force=False):
     for g in r['groups']:  # i segnali delle sezioni rimaste dal report precedente contano lo stesso
         if g['name'] not in got and g['name'] != 'Prezzo':
             for row in g['rows']:
-                if len(row) > 3 and row[3] in ('up', 'down') and len(pro)+len(con) < 8: (pro if row[3] == 'up' else con).append(f"{row[0]}: {row[2].split('. ')[-1].rstrip('.')}.")
+                if len(row) > 3 and row[3] in ('up', 'down') and len(pro)+len(con) < 8: (pro if row[3] == 'up' else con).append(f"{g['name']}, {row[0][0].lower() + row[0][1:]} {row[1]}: {row[2].split('. ')[-1].rstrip('.')[0].lower() + row[2].split('. ')[-1].rstrip('.')[1:]} (dato " + ('dell’' if giorno(date.fromisoformat(g['at'][:10]))[:2] in ('1 ','8 ','11') else 'del ') + giorno(date.fromisoformat(g['at'][:10])) + ").")
     r['pro'], r['con'] = pro or ['Nessun segnale chiaro a favore oggi.'], con or ['Nessun segnale chiaro contro oggi.']
     r['unknown'] = ['Cinque ribassi sono pochi per parlare di probabilità.', 'Nei nostri test nessuna regola d’ingresso è risultata affidabile.', 'Il report è scritto da regole fisse sui numeri, non da una persona.']
     r['levels'] = [{'price': round(M*k/50)*50, 'ratio': k, 'why': w, 'after': a, 'low': l} for k, w, a, l in LEVELS]
