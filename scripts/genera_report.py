@@ -41,15 +41,15 @@ giorno = lambda d: f'{d.day} {MESI[d.month-1]}'
 
 def bitcoin():
     k = get('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=64')
-    days = [(datetime.fromtimestamp(x[0]/1000, UTC).date(), float(x[1]), float(x[3]), float(x[4])) for x in k]
+    days = [(datetime.fromtimestamp(x[0]/1000, UTC).date(), float(x[1]), float(x[3]), float(x[4]), float(x[2])) for x in k]
     price, prev = days[-1][3], days[-2][3]
     last30 = days[-30:]
-    drops = [round(100*(o-l)/o, 1) for _, o, l, _ in last30]
+    drops = [round(100*(o-l)/o, 1) for _, o, l, *_ in last30]
     worst = max(range(30), key=lambda i: drops[i])
     low = min(last30, key=lambda d: d[2])
     hist = get('https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD&frequency=1d&start_time=2015-01-01&page_size=10000')['data']
     pts = [[r['time'][:10], round(float(r['PriceUSD']), 2 if float(r['PriceUSD']) < 100 else 0)] for r in hist]
-    known = {d for d, _ in pts}; pts += [[d.isoformat(), round(c)] for d, _, _, c in days if d.isoformat() not in known]
+    known = {d for d, _ in pts}; pts += [[d.isoformat(), round(c)] for d, _, _, c, *_ in days if d.isoformat() not in known]
     json.dump({'source': 'Coin Metrics e Binance, chiusure giornaliere in dollari', 'p': sorted(pts)}, open(HISTORY, 'w'), separators=(',', ':'))
     top = max(hist, key=lambda r: float(r['PriceUSD']))
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
@@ -61,7 +61,8 @@ def bitcoin():
             ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
             ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.', 'neutral'],
             ['Giorno peggiore del mese', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
-    return dict(price=round(price), series=[[d.isoformat(), round(c)] for d, _, _, c in days], drops=drops,
+    ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-3:]]
+    return dict(price=round(price), ohlc=ohlc, series=[[d.isoformat(), round(c)] for d, _, _, c, *_ in days], drops=drops,
                 worstDay={'pct': drops[worst], 'date': last30[worst][0].isoformat()}, rows=rows)
 
 def onchain():
@@ -89,7 +90,7 @@ def leva(state):
     lean_oi = 'neutral' if change is None or abs(change) <= 10 else 'down' if change > 10 else 'up'
     rows = [['Posizioni aperte su Hyperliquid', it(oi) + ' BTC', 'Sono le scommesse aperte con la leva. ' + ('La variazione mensile comparirà dopo 30 giorni di dati.' if change is None else sign(round(change)) + '% in un mese: ' + ('più leva vuol dire più rischio di chiusure forzate a catena.' if lean_oi == 'down' else 'la leva si è ridotta, il mercato è più pulito.' if lean_oi == 'up' else 'poco cambiata.')), lean_oi],
             ['Funding, all’ora', it(100*fund, 4) + '%', 'È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. ' + ('Sotto zero: c’è paura, e spesso è stato un segnale contrario, al rialzo.' if fund < 0 else 'Molto alto: euforia, spesso prima di un calo.' if fund > 0.00003 else 'Basso: né euforia né panico.'), 'up' if fund < 0 else 'down' if fund > 0.00003 else 'neutral']]
-    return dict(fund=fund, change=change, rows=rows)
+    return dict(fund=fund, change=change, rows=rows, oi_hist=dict(hist))
 
 FRED_DOWN = []
 def funding_history():
@@ -229,6 +230,19 @@ def build(force=False):
     r['levels'] = [{'price': round(M*k/50)*50, 'ratio': k, 'why': w, 'after': a, 'low': l} for k, w, a, l in LEVELS]
     r['sources'] = 'Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.'
     r['extra'] = [{'at': e['update_at'], 'why': e['why']} for e in events if e['update_at'] > now.isoformat()]
+    try:
+        import verifica
+        try: dv = get('https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&start_timestamp=%d&end_timestamp=%d' % ((now.timestamp()-86400)*1000, now.timestamp()*1000))['result']['data'][-1][4]
+        except Exception: dv = None
+        hist = json.load(open(HISTORY))['p']; lv = got.get('Leva nel mercato', {})
+        try: gt = verifica.gate(get)
+        except Exception as e: gt = None; errors.append(f'Gate.io: {e}')
+        try:
+            import liqmap
+            r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
+        except Exception as e: errors.append(f'mappa liquidazioni: {e}')
+        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'))
+    except Exception as e: errors.append(f'verifica: {e}')
     r['auto'] = True; r['dailyAt'] = '07:00'; r['errors'] = errors
     json.dump(r, open(REPORT, 'w'), ensure_ascii=False, indent=1)
     state['last'] = r['updated']; json.dump(state, open(STATE, 'w'), indent=1)

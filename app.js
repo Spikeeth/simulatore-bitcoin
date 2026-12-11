@@ -366,7 +366,7 @@ function view(report) {
   if (report) { scrollTo({top:0,behavior:"instant"}); $("r-title").focus({preventScroll:true}); return; }
   drawDive(); refresh(); if (first) { first = false; $("capitale").scrollIntoView({behavior:"instant"}); } else scrollTo({top:homeY,behavior:"instant"}); $("start").focus({preventScroll:true});
 }
-function openReport() { try { history.pushState({report:true},"","#analisi"); pushed = true; } catch {} view(true); }
+function openReport() { renderChart(); try { history.pushState({report:true},"","#analisi"); pushed = true; } catch {} view(true); }
 function closeReport() { view(false); try { if (pushed) { pushed = false; history.back(); } else history.replaceState(null,"",location.pathname+location.search); } catch {} }
 addEventListener("popstate", () => { const on = location.hash === "#analisi"; pushed = on; view(on); });
 document.querySelectorAll("[data-back]").forEach(b => b.onclick = closeReport);
@@ -412,6 +412,8 @@ const GLOSS = {
   commissioni:"Il costo che l’exchange trattiene a ogni acquisto e vendita.",
   premium:"Coinbase premium: differenza fra il prezzo su Coinbase, molto usato in America da fondi e grandi investitori, e su Binance. Positivo: gli americani comprano di più.",
   volatilita:"Volatilità attesa: di quanto il mercato si aspetta che Bitcoin si muova. Più è alta, più movimenti grandi ci si aspetta, in un senso o nell’altro.",
+  taker:"Chi compra o vende subito, a mercato, sta spingendo il prezzo: accetta di pagare di più pur di entrare (o di incassare di meno pur di uscire). Se prevalgono gli acquisti a mercato, la spinta di breve è al rialzo.",
+  ls:"Ogni contratto ha sempre un long e uno short dall’altra parte, quindi le quantità totali sono uguali. Quello che cambia è quante persone stanno da una parte: se quasi tutti sono long, sotto il prezzo ci sono tante liquidazioni pronte a scattare, e viceversa. Spesso il mercato va contro la folla.",
   oi:"Posizioni aperte (open interest): il totale delle scommesse con la leva ancora aperte. Molte posizioni vuol dire più rischio di chiusure forzate a catena.",
   realized:"Prezzo medio pagato dal mercato (realized price): la media dei prezzi a cui tutti i Bitcoin si sono mossi l’ultima volta. È come il prezzo medio di carico di tutto il mercato.",
   mvrv:"Prezzo diviso la media pagata dal mercato (MVRV). Sotto 1 il mercato nel suo insieme è in perdita.",
@@ -423,10 +425,13 @@ const GLOSS = {
   onchain:"Dati presi direttamente dalla blockchain di Bitcoin: chi tiene le monete, a che prezzo le ha mosse, quante vanno sugli exchange."
 };
 const info = (k, what) => { const b = el("button",{type:"button",className:"info",textContent:"i"}); b.dataset.k = k; b.setAttribute("aria-label","Cos’è " + (what ?? k) + "?"); b.setAttribute("aria-expanded","false"); return b; };
-document.addEventListener("click", ev => { const b = ev.target.closest?.(".info"); document.querySelectorAll(".tip").forEach(t => { if (t.previousSibling !== b) { t.previousSibling?.setAttribute?.("aria-expanded","false"); t.remove(); } });
-  if (!b) return; ev.preventDefault(); ev.stopPropagation(); if (b.nextSibling?.classList?.contains("tip")) { b.nextSibling.remove(); b.setAttribute("aria-expanded","false"); return; }
-  b.after(el("span",{className:"tip",role:"note",textContent:GLOSS[b.dataset.k]})); b.setAttribute("aria-expanded","true"); }, true);
-const TERMS = [[/^Prezzo medio del mercato|media pagata dal mercato/i,"realized"],[/diviso media/i,"mvrv"],[/^Funding/i,"funding"],[/premium/i,"premium"],[/Volatilit/i,"volatilita"],[/Posizioni aperte/i,"oi"],[/sugli exchange/i,"exchange"],[/paura e avidit/i,"paura"],[/Stablecoin/i,"stablecoin"],[/^Ultime 3 sedute|sedute prima/i,"etf"]];
+let TIP = null; const tipOff = () => { if (TIP) { TIP.b.setAttribute("aria-expanded","false"); TIP.t.remove(); TIP = null; } };
+document.addEventListener("click", ev => { const b = ev.target.closest?.(".info"); if (TIP && ev.target.closest?.(".tip")) return; const same = TIP?.b === b; tipOff(); if (!b || same) return;
+  ev.preventDefault(); ev.stopPropagation(); const t = el("div",{className:"tip",role:"tooltip",textContent:GLOSS[b.dataset.k]}); t.id = "tip"; document.body.append(t); b.setAttribute("aria-expanded","true"); b.setAttribute("aria-describedby","tip");
+  const r = b.getBoundingClientRect(), w = Math.min(320, innerWidth-24); t.style.width = w + "px"; const left = Math.max(12, Math.min(innerWidth-w-12, r.left+r.width/2-w/2)), h = t.offsetHeight, below = r.bottom+8+h < innerHeight || r.top < h+16;
+  t.style.left = left + scrollX + "px"; t.style.top = (below ? r.bottom+8 : r.top-h-8) + scrollY + "px"; t.style.setProperty("--ax", (r.left+r.width/2-left) + "px"); t.classList.add(below ? "dn" : "up"); TIP = {b,t}; }, true);
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") tipOff(); }); addEventListener("resize", tipOff);
+const TERMS = [[/^Prezzo medio del mercato|media pagata dal mercato/i,"realized"],[/diviso media/i,"mvrv"],[/^Funding/i,"funding"],[/premium/i,"premium"],[/Volatilit/i,"volatilita"],[/Posizioni aperte/i,"oi"],[/long e chi è short/i,"ls"],[/compra a mercato/i,"taker"],[/^Liquidazioni/i,"liquidazione"],[/sugli exchange/i,"exchange"],[/paura e avidit/i,"paura"],[/Stablecoin/i,"stablecoin"],[/^Ultime 3 sedute|sedute prima/i,"etf"]];
 const termOf = name => TERMS.find(([r]) => r.test(name))?.[1];
 /* ---------- storico: prova sul passato e acquisto periodico ---------- */
 let HIST = null;
@@ -515,23 +520,131 @@ async function livePrice() { // prova le fonti una dopo l’altra: basta che una
   $("livep").textContent = "Prezzo dal vivo non disponibile: uso quello del report.";
 }
 async function liveMarket() {
-  const [bn, hl, dv] = await Promise.allSettled([ask("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"), ask("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"}), ask("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" + Date.now() + "&start_timestamp=" + (Date.now()-864e5))]);
+  const all = await Promise.allSettled([ask("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"), ask("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"}), ask("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" + Date.now() + "&start_timestamp=" + (Date.now()-864e5)), ask("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit=25"), ask("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=25"), ask("https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1"), ask("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=25"), ask("https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=1h&limit=4"), ask("https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=24")]);
+  const [bn, hl, dv, boi, yoi, bls, btop, yls, kl, tk, gt] = all, ok = r => r.status === "fulfilled" ? r.value : null, ts = Date.now();
+  { const b = ok(boi), y = ok(yoi)?.result?.list, k = ok(kl); LIVE.oiAt = ts;
+    if (Array.isArray(b) && b.length) { LIVE.oiB = Number(b.at(-1).sumOpenInterest); LIVE.oiB0 = Number(b[0].sumOpenInterest); LIVE.oiBt = Number(b.at(-1).timestamp); }
+    if (y?.length) { LIVE.oiY = Number(y[0].openInterest); LIVE.oiY0 = Number(y.at(-1).openInterest); }
+    if (Array.isArray(k) && k.length > 1) LIVE.px24 = 100*(Number(k.at(-1)[4])/Number(k[0][1])-1);
+    const g = ok(bls)?.[0], t = ok(btop)?.[0], yy = ok(yls)?.result?.list?.[0];
+    { const t = ok(tk); if (Array.isArray(t) && t.length) { const b = t.reduce((s,x) => s+Number(x.buyVol),0), se = t.reduce((s,x) => s+Number(x.sellVol),0); if (b+se > 0) LIVE.taker = {r:b/(b+se), at:Number(t.at(-1).timestamp)}; } }
+    { const g = ok(gt); if (Array.isArray(g) && g.length) LIVE.liq = {l:g.reduce((s,x) => s+Number(x.long_liq_usd_new ?? x.long_liq_usd ?? 0),0), s:g.reduce((s,x) => s+Number(x.short_liq_usd_new ?? x.short_liq_usd ?? 0),0), h:g.length, at:g.at(-1).time*1000, big:g.reduce((a,x) => Number(x.long_liq_usd_new ?? 0)+Number(x.short_liq_usd_new ?? 0) > Number(a.long_liq_usd_new ?? 0)+Number(a.short_liq_usd_new ?? 0) ? x : a, g[0])}; }
+    LIVE.ls = {acc:g ? Number(g.longAccount) : null, top:t ? Number(t.longAccount) : null, by:yy ? Number(yy.buyRatio) : null, at:Number(g?.timestamp ?? yy?.timestamp ?? 0)}; }
   if (bn.status === "fulfilled") LIVE.binance = Number(bn.value.price);
-  if (hl.status === "fulfilled") { const [m,c] = hl.value, i = m.universe.findIndex(a => a.name === "BTC"); if (i >= 0) { LIVE.fund = Number(c[i].funding); LIVE.oi = Number(c[i].openInterest); } }
+  if (hl.status === "fulfilled") { const [m,c] = hl.value, i = m.universe.findIndex(a => a.name === "BTC"); if (i >= 0) { LIVE.fund = Number(c[i].funding); LIVE.oi = Number(c[i].openInterest); LIVE.hlAt = Date.now(); } }
   if (dv.status === "fulfilled") { const d = dv.value.result?.data; if (d?.length) LIVE.dvol = Number(d.at(-1)[4]); }
-  renderLive();
+  renderLive(); if (!BASE && R) BASE = snap();
 }
 function renderLive() { // una sezione in cima al report, solo con i dati che sono davvero arrivati
   const rows = [], it2 = (n,d) => n.toLocaleString("it-IT",{minimumFractionDigits:d,maximumFractionDigits:d});
-  if (LIVE.price) rows.push(["Prezzo adesso",usd(LIVE.price),(LIVE.src ?? "Coinbase") + ", si aggiorna ogni 10 secondi.","neutral"]);
+  if (LIVE.price) rows.push(["Prezzo adesso",usd(LIVE.price),(LIVE.src ?? "Coinbase") + ", si aggiorna ogni 10 secondi.","neutral","Aggiornato alle " + LIVE.at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"})]);
   if (LIVE.price && LIVE.binance) { const pr = 100*(LIVE.price/LIVE.binance-1); rows.push(["Coinbase premium",(pr > 0 ? "+" : "")+it2(pr,3)+"%","Differenza fra il prezzo su Coinbase, dove comprano fondi e americani, e su Binance. " + (pr > .05 ? "Positivo: gli americani comprano di più." : pr < -.05 ? "Negativo: gli americani vendono di più." : "Quasi zero: nessuna spinta chiara."), pr > .05 ? "up" : pr < -.05 ? "down" : "neutral"]); }
   if (LIVE.fund !== undefined) rows.push(["Funding, all’ora",it2(100*LIVE.fund,4)+"%","Hyperliquid. Quanto pagano quelli al rialzo a quelli al ribasso. " + (LIVE.fund < 0 ? "Sotto zero: paura, spesso un segnale contrario." : LIVE.fund > 3e-5 ? "Molto alto: euforia, spesso prima di un calo." : "Basso: né euforia né panico."), LIVE.fund < 0 ? "up" : LIVE.fund > 3e-5 ? "down" : "neutral"]);
-  if (LIVE.oi) rows.push(["Posizioni aperte con la leva",it2(LIVE.oi,0)+" BTC","Hyperliquid. Più sono, più il prezzo può muoversi di colpo per chiusure forzate.","neutral"]);
+  const hm = t => new Date(t).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"});
+  const oiParts = [["Binance",LIVE.oiB,LIVE.oiB0],["Bybit",LIVE.oiY,LIVE.oiY0],["Hyperliquid",LIVE.oi]].filter(x => x[1] > 0);
+  if (oiParts.length) { const tot = oiParts.reduce((s,x) => s+x[1],0), both = oiParts.filter(x => x[2] > 0), d = both.length ? 100*(both.reduce((s,x) => s+x[1],0)/both.reduce((s,x) => s+x[2],0)-1) : null, px = LIVE.px24;
+    const lean = "neutral"; let why = "";
+    if (d != null && px != null) { const oiUp = d > 1, oiDn = d < -1, pUp = px > .5, pDn = px < -.5;
+      why = oiUp && pUp ? "Salgono insieme prezzo e posizioni: entrano nuovi long. Spinta al rialzo, ma con più long a leva sotto il prezzo cresce il rischio di una discesa veloce se gira." : oiUp && pDn ? "Il prezzo scende e le posizioni crescono: entrano nuovi short. Se il prezzo rimbalza, gli short chiusi di forza possono spingerlo su di colpo." : oiDn && pUp ? "Il prezzo sale mentre le posizioni calano: si stanno chiudendo gli short. Rialzo meno solido, spinto da chiusure." : oiDn && pDn ? "Prezzo e posizioni scendono insieme: si chiudono i long, anche liquidati. Spesso la pressione in vendita si sta scaricando." : "Posizioni quasi ferme: nessuna spinta chiara.";
+    }
+    rows.push(["Posizioni aperte con la leva",it2(tot,0)+" BTC",oiParts.map(x => x[0] + " " + it2(x[1],0)).join(", ") + (d != null ? `. In 24 ore: posizioni ${d >= 0 ? "+" : "−"}${it2(Math.abs(d),1)}%, prezzo ${px >= 0 ? "+" : "−"}${it2(Math.abs(px ?? 0),1)}%. ` + why : ". Più sono, più il prezzo può muoversi di colpo per chiusure forzate."),lean,"Aggiornato alle " + hm(LIVE.oiAt ?? LIVE.hlAt ?? Date.now()) + (LIVE.oiBt ? ", ultimo dato orario di Binance delle " + hm(LIVE.oiBt) : "")]); }
+  const L = LIVE.ls; if (L && (L.acc ?? L.by) != null) { const crowd = L.acc ?? L.by, top = L.top, p = x => it2(100*x,0) + "%";
+    const lean = crowd > .65 ? "down" : crowd < .45 ? "up" : "neutral";
+    rows.push(["Chi è long e chi è short",`${p(crowd)} long · ${p(1-crowd)} short`,
+      `Conti sui futures: ${L.acc != null ? "Binance " + p(L.acc) + " long" : ""}${L.acc != null && L.by != null ? ", " : ""}${L.by != null ? "Bybit " + p(L.by) + " long" : ""}${top != null ? ". Grandi trader di Binance, per soldi: " + p(top) + " long" : ""}. ` + (crowd > .65 ? "La folla è molto sbilanciata al rialzo: tanti long con la leva hanno la liquidazione sotto il prezzo. Se scende, le chiusure forzate possono spingerlo ancora più giù." : crowd < .45 ? "La folla è sbilanciata al ribasso: tanti short hanno la liquidazione sopra il prezzo. Se sale, le chiusure forzate possono spingerlo ancora più su." : "Folla abbastanza equilibrata."),
+      lean,(L.at ? "Dato orario delle " + hm(L.at) : "")]); }
+  if (LIVE.liq && LIVE.liq.l+LIVE.liq.s > 0) { const q = LIVE.liq, tot = q.l+q.s, lsh = q.l/tot, k$ = v => v >= 1e6 ? it(v/1e6,1) + " mln $" : it(Math.round(v/1e3),0) + " mila $", bh = q.big ? Number(q.big.long_liq_usd_new ?? 0) > Number(q.big.short_liq_usd_new ?? 0) ? "long" : "short" : "";
+    rows.push(["Liquidazioni nelle ultime 24 ore",k$(tot),`Gate.io, perpetuo BTC: chiusi di forza ${k$(q.l)} di long e ${k$(q.s)} di short. ` + (lsh > .7 ? "Hanno pagato soprattutto i long: il prezzo è sceso abbastanza da farli saltare." : lsh < .3 ? "Hanno pagato soprattutto gli short: il prezzo è salito abbastanza da farli saltare." : "Divise fra long e short: movimenti in entrambe le direzioni.") + (q.big ? ` L’ora peggiore è stata quella delle ${hm(q.big.time*1000)}, soprattutto ${bh}. È un solo exchange: gli importi totali del mercato sono più grandi, ma la proporzione è indicativa.` : ""),"neutral","Dato orario delle " + hm(q.at)]); }
+  if (LIVE.taker) { const r = LIVE.taker.r, lean = r > .53 ? "up" : r < .47 ? "down" : "neutral"; rows.push(["Chi compra a mercato",pct(100*r) + " acquisti","Binance, perpetuo, ultime 4 ore: quota degli scambi fatti da chi compra subito al prezzo di mercato. " + (r > .53 ? "Prevalgono gli acquisti aggressivi." : r < .47 ? "Prevalgono le vendite aggressive." : "Acquisti e vendite quasi in pari."),lean,"Dato orario delle " + hm(LIVE.taker.at)]); }
   if (LIVE.dvol) { const day = LIVE.dvol/Math.sqrt(365); rows.push(["Volatilità attesa",it2(LIVE.dvol,0),"Deribit. Il mercato si aspetta movimenti di circa il " + it2(day,1) + "% al giorno. Con la leva, tieni la liquidazione ben più lontana.","neutral"]); }
   $("live").hidden = !rows.length; if (!rows.length) return;
   const map = el("p",{className:"map"},"Mappa delle liquidazioni del mercato, gratis ma solo da guardare: ",el("a",{href:"https://coinmarketcap.com/charts/liquidation-heatmap/",target:"_blank",rel:"noopener",textContent:"CoinMarketCap"})," o ",el("a",{href:"https://www.coinglass.com/pro/futures/LiquidationHeatMap",target:"_blank",rel:"noopener",textContent:"CoinGlass"}),". Le zone più chiare sono dove si chiuderebbero tante posizioni: il prezzo spesso ci passa.");
-  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Aggiornato alle " + (LIVE.at ?? new Date()).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + ", ora italiana. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c})))),map);
+  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Ora italiana. Ogni dato ha la sua ora sotto. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l,w]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c}),w ? el("small",{className:"when",textContent:w}) : null))),map);
 }
+/* ---------- grafico a candele (perpetuo BTCUSDT di Binance) e ventaglio di 4.000 percorsi possibili ---------- */
+let CANDLES = {}, TF = "1d", MC = null;
+async function candles(tf) { if (CANDLES[tf]) return CANDLES[tf]; const n = tf === "1d" ? 90 : 120;
+  for (const [u,src] of [[`https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=${tf}&limit=${n}`,"Binance, perpetuo BTCUSDT"],[`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${tf}&limit=${n}`,"Binance, spot BTCUSDT"]])
+    try { const k = await ask(u); if (Array.isArray(k) && k.length > 10) return CANDLES[tf] = {src, at:Date.now(), k:k.map(x => [x[0],+x[1],+x[2],+x[3],+x[4]])}; } catch {}
+  return null; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* Percorsi presi a pezzi di 3 giorni dai movimenti veri di Bitcoin dal 2022, senza tendenza (media zero) e riportati alla volatilità attesa di oggi (Deribit). */
+function project(p0, days=21, n=4000) {
+  const H = HIST.filter(x => x[0] >= "2022-01-01"), r = []; for (let i = 1; i < H.length; i++) r.push(Math.log(H[i][1]/H[i-1][1]));
+  const mean = r.reduce((a,b) => a+b,0)/r.length, sd = Math.sqrt(r.reduce((a,b) => a+(b-mean)**2,0)/r.length), z = r.map(x => (x-mean)/sd);
+  const last30 = r.slice(-30), sig = Math.sqrt(last30.reduce((a,b) => a+b*b,0)/last30.length), KH = R.verifica?.kh ?? {1:1.16,7:1.23,14:1.42,21:1.55}, kAt = d => { const hs = [1,7,14,21]; if (d <= 1) return KH[1]; for (let i = 0; i < 3; i++) if (d <= hs[i+1]) return KH[hs[i]]+(KH[hs[i+1]]-KH[hs[i]])*(d-hs[i])/(hs[i+1]-hs[i]); return KH[21]; };
+  const rand = rng(Math.round(p0)), paths = []; for (let j = 0; j < n; j++) { let lp = 0; const P = new Float64Array(days+1), lo = [p0], hi = [p0]; P[0] = p0; let mn = p0, mx = p0;
+    for (let d = 1; d <= days;) { const s = Math.floor(rand()*(z.length-3)); for (let b = 0; b < 3 && d <= days; b++, d++) { lp += z[s+b]*sig-sig*sig/2; P[d] = p0*Math.exp(lp); mn = Math.min(mn,P[d]); mx = Math.max(mx,P[d]); } }
+    paths.push({P,mn,mx}); }
+  const q = (arr,f) => { const a = [...arr].sort((x,y) => x-y); return a[Math.min(a.length-1,Math.floor(f*a.length))]; }, band = [];
+  for (let d = 0; d <= days; d++) { const col = paths.map(x => x.P[d]), raw = [.05,.25,.5,.75,.95].map(f => q(col,f)), k = kAt(d); band.push(raw.map(v => raw[2]*Math.exp(k*Math.log(v/raw[2])))); }
+  const touch = lvl => { const k = kAt(days); return paths.filter(x => lvl < p0 ? p0*Math.exp(k*Math.log(x.mn/p0)) <= lvl : p0*Math.exp(k*Math.log(x.mx/p0)) >= lvl).length/n; };
+  return {p0, days, band, touch, sig, n, since:H[0][0]};
+}
+async function renderChart() {
+  const sec = $("chart"); try { await loadHistory(); } catch { sec.hidden = true; return; } const c = await candles(TF); sec.hidden = false;
+  const p0 = LIVE.price || c?.k.at(-1)[4] || price; MC = project(p0); drawChart(c); chartText(c);
+}
+function myLevels() { const out = [], list = S.entries.filter(e => e.amount > 0 && e.type !== "spot");
+  for (const s of [1,-1]) { const p = positions(list,s)[0]; if (p?.liq) out.push({at:p.liq, t:(s === 1 ? "Liquidazione long " : "Liquidazione short "), c:"#f6465d"}); }
+  if (S.target) out.push({at:S.target, t:"Il tuo prezzo di prova ", c:"#4aa3ff"}); return out; }
+function drawChart(c) {
+  const svg = $("cv"), W = svg.clientWidth || 800, H = svg.clientHeight || 420, padR = W < 520 ? 64 : 84, padB = 26, k = (c?.k ?? []).slice(W < 520 ? (TF === "1d" ? -35 : -60) : 0), step = TF === "1d" ? 864e5 : 144e5;
+  const t0 = k.length ? k[0][0] : Date.now()-60*864e5, now = Date.now(), t1 = now+MC.days*864e5, x = t => (t-t0)/(t1-t0)*(W-padR);
+  const lv = myLevels(), vals = [...k.flatMap(r => [r[2],r[3]]), ...MC.band.flatMap(b => [b[0],b[4]])], show = lv.filter(l => l.at > Math.min(...vals)*.85 && l.at < Math.max(...vals)*1.15);
+  let lo = Math.min(...vals, ...show.map(l => l.at)), hi = Math.max(...vals, ...show.map(l => l.at)); const m = (hi-lo)*.05; lo -= m; hi += m; const y = v => (hi-v)/(hi-lo)*(H-padB);
+  const fmt = v => it(v,0), cw = Math.max(1.5, Math.min(14, (x(t0+step)-x(t0))*.7)); let g = "";
+  const ticks = 5; for (let i = 0; i <= ticks; i++) { const v = lo+(hi-lo)*i/ticks, yy = y(v); g += `<path d="M0 ${yy}H${W-padR}" stroke="currentColor" stroke-opacity=".1"/><text x="${W-padR+6}" y="${yy+4}" font-size="11" fill="currentColor" opacity=".6">${fmt(Math.round(v/100)*100)}</text>`; }
+  for (let d = 0; d <= MC.days; d += 7) { const xx = x(now+d*864e5); g += `<path d="M${xx} 0V${H-padB}" stroke="currentColor" stroke-opacity="${d ? .12 : .35}" ${d ? 'stroke-dasharray="2 4"' : ""}/><text x="${xx}" y="${H-8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">${d ? (W < 520 ? "+" + d + "g" : "+" + d/7 + (d === 7 ? " settimana" : " sett.")) : "Oggi"}</text>`; }
+  const area = (a,b) => "M" + MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[a])}`).join("L") + "L" + MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[b])}`).reverse().join("L") + "Z";
+  const LM = R.liqmap, lvl = (LM?.levels ?? []).filter(l => l[1] > lo && l[0] < hi), mx = Math.max(1, ...lvl.map(l => Math.max(l[2],l[3]))), bw = (W-padR)*.22;
+  for (const l of lvl) { const y0 = y(l[1]), hgt = Math.max(1.5, y(l[0])-y0-1); for (const [v,col] of [[l[2],"#f6465d"],[l[3],"#2ebd85"]]) if (v > 0) g += `<rect x="${W-padR-v/mx*bw}" y="${y0}" width="${v/mx*bw}" height="${hgt}" fill="${col}" fill-opacity=".38"><title>${col === "#f6465d" ? "Long" : "Short"} liquidati fra ${fmt(l[0])} e ${fmt(l[1])}: ${it(v,0)} BTC</title></rect>`; }
+  g += `<path d="${area(0,4)}" fill="#f7931a" fill-opacity=".14"/><path d="${area(1,3)}" fill="#f7931a" fill-opacity=".3"/><path d="M${MC.band.map((r,d) => `${x(now+d*864e5)} ${y(r[2])}`).join("L")}" fill="none" stroke="#f7931a" stroke-width="2" stroke-dasharray="5 5"/>`;
+  for (const r of k) { const up = r[4] >= r[1], col = up ? "#2ebd85" : "#f6465d", xx = x(r[0]+step/2), top = y(Math.max(r[1],r[4])), bh = Math.max(1, Math.abs(y(r[1])-y(r[4])));
+    g += `<g class="cd" data-t="${r[0]}"><path d="M${xx} ${y(r[2])}V${y(r[3])}" stroke="${col}" stroke-width="1.2"/><rect x="${xx-cw/2}" y="${top}" width="${cw}" height="${bh}" fill="${col}" rx="1"/></g>`; }
+  const tagY = []; for (const l of [...show, {at:MC.p0, t:"Adesso ", c:"currentColor"}]) { let yy = y(l.at); while (tagY.some(v => Math.abs(v-yy) < 15)) yy += 15; tagY.push(yy);
+    g += `<path d="M0 ${y(l.at)}H${W-padR}" stroke="${l.c}" stroke-width="1.5" stroke-dasharray="${l.t === "Adesso " ? "1 4" : "6 4"}" opacity=".9"/><text x="${W-padR-6}" y="${yy-5}" font-size="11" font-weight="700" text-anchor="end" fill="${l.c}">${l.t}${fmt(Math.round(l.at))}</text>`; }
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML = g;
+  const tip = $("cv-tip"), pick = ev => { const r = svg.getBoundingClientRect(), px = (ev.touches?.[0] ?? ev).clientX-r.left, t = t0+px/(W-padR)*(t1-t0);
+    if (t <= now) { const c1 = k.reduce((a,b) => Math.abs(b[0]+step/2-t) < Math.abs(a[0]+step/2-t) ? b : a, k[0]); if (!c1) return; const d = new Date(c1[0]);
+      tip.textContent = d.toLocaleString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"short",...(TF === "4h" ? {hour:"2-digit",minute:"2-digit"} : {})}) + `: apertura ${fmt(c1[1])}, massimo ${fmt(c1[2])}, minimo ${fmt(c1[3])}, chiusura ${fmt(c1[4])} $`; }
+    else { const d = Math.min(MC.days, Math.round((t-now)/864e5)), b = MC.band[d]; tip.textContent = `Fra ${d} ${d === 1 ? "giorno" : "giorni"}: metà dei percorsi fra ${fmt(Math.round(b[1]))} e ${fmt(Math.round(b[3]))} $, 9 su 10 fra ${fmt(Math.round(b[0]))} e ${fmt(Math.round(b[4]))} $.`; } };
+  svg.onmousemove = pick; svg.ontouchstart = pick; svg.ontouchmove = pick;
+}
+function chartText(c) { const p0 = () => MC.p0;
+  const b = MC.band[MC.days], b2 = MC.band[14], f = v => usd(Math.round(v/50)*50), pc = v => pct(v*100), lv = myLevels(), lines = [];
+  lines.push(el("p",{},`Con la volatilità di oggi, fra 3 settimane metà dei percorsi finisce fra ${f(b[1])} e ${f(b[3])}, e 9 su 10 fra ${f(b[0])} e ${f(b[4])}. Fra 2 settimane: metà fra ${f(b2[1])} e ${f(b2[3])}.`));
+  for (const l of lv) { const p = MC.touch(l.at); lines.push(el("p",{},`${l.t.trim()} a ${f(l.at)}: il prezzo ci arriva ${p < .005 ? "in meno di 1 percorso su 200" : "in circa il " + pc(p) + " dei percorsi"} nelle prossime 3 settimane.`)); }
+  lines.push(el("p",{className:"how"},`Come è fatto: ${it(MC.n,0)} percorsi costruiti con pezzi di 3 giorni dei movimenti veri di Bitcoin a partire ${del(day(MC.since))}, senza aggiungere una tendenza al rialzo o al ribasso, con la volatilità degli ultimi 30 giorni. Poi il ventaglio è allargato quanto serve perché, sullo storico dal 2023, il prezzo vero sia rimasto dentro la fascia «9 su 10» davvero 9 volte su 10${R.verifica?.byH ? ". Ogni mattina il report controlla le proiezioni passate e corregge l’allargamento" : ""}. Non è una previsione: dice quanto il prezzo si muove di solito, non dove andrà. Le probabilità di toccare un livello usano le chiusure giornaliere: durante il giorno il prezzo si muove di più, quindi nella realtà sono un po’ più alte. Candele: ${c?.src ?? "non disponibili, uso solo lo storico giornaliero"}${c ? ", scaricate alle " + new Date(c.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) : ""}.`));
+  const LM = R.liqmap; if (LM?.levels?.length) { const k = n => it(n,0) + " BTC", at = new Date(LM.at), b1 = LM.bigLong, b2 = LM.bigShort, d = l => pct(100*Math.abs((l[0]+l[1])/2/p0()-1));
+    lines.unshift(el("div",{className:"rev"},el("h3",{},"Dove salterebbero le posizioni con la leva",info("liquidazione","la liquidazione")),
+      el("p",{textContent:`Barre rosse a destra nel grafico: long che verrebbero liquidati se il prezzo scende lì. Barre verdi: short liquidati se sale. Sono posizioni vere di Hyperliquid, lette una per una da ${it(LM.accounts,0)} conti pubblici alle ${at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})} ${del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"}))}${LM.coverage ? `: coprono circa il ${pct(100*LM.coverage)} delle posizioni aperte su Hyperliquid` : ""}, che a sua volta è solo una parte del mercato.`}),
+      el("p",{textContent:`Entro il 15% dal prezzo, in tutto ${k(LM.longBelow)} di long sotto e ${k(LM.shortAbove)} di short sopra. ` + (b1 ? `Gruppo più grande di long: fra ${usd(b1[0])} e ${usd(b1[1])}, ${k(b1[2])}, ${d(b1)} sotto. ` : "") + (b2 ? `Gruppo più grande di short: fra ${usd(b2[0])} e ${usd(b2[1])}, ${k(b2[3])}, ${d(b2)} sopra. ` : "") + "Il prezzo tende a farsi attirare da questi gruppi, perché lì si concentrano ordini forzati; non è detto che ci arrivi."})));
+  }
+  const V = R.verifica; if (V?.byH) { const t = Object.entries(V.byH).map(([h,x]) => `a ${h} ${h === "1" ? "giorno" : "giorni"} ${pct(100*x.in90)} su ${x.n}`).join(", "); lines.splice(-1,0,el("p",{},"Quante volte il prezzo vero è finito dentro la fascia «9 su 10» nelle verifiche fatte finora: " + t + ".")); }
+  if (V?.review?.length) lines.unshift(el("div",{className:"rev"},el("h3",{textContent:"Com’è andata ieri"}),el("ul",{},...V.review.map(t => el("li",{textContent:t})))));
+  $("cv-txt").replaceChildren(...lines);
+}
+document.querySelectorAll(".ch-tf button").forEach(b => b.onclick = () => { TF = b.dataset.tf; document.querySelectorAll(".ch-tf button").forEach(o => o.setAttribute("aria-pressed", o === b)); renderChart(); });
+/* ---------- aggiornare l’analisi: confronta i dati di prima con quelli nuovi e dice solo le novità grosse ---------- */
+const snap = () => { const sig = R.groups.flatMap(g => g.rows).reduce((a,r) => (a[r[3]] = (a[r[3]] ?? 0)+1, a), {});
+  return {at:Date.now(), price:LIVE.price || price, fund:LIVE.fund, oi:(LIVE.oiB ?? 0)+(LIVE.oiY ?? 0)+(LIVE.oi ?? 0), ls:LIVE.ls?.acc ?? LIVE.ls?.by, dvol:LIVE.dvol, upd:R.updated, head:R.headline, up:sig.up ?? 0, down:sig.down ?? 0}; };
+let BASE = null;
+function newsOf(a, b) { const n = [], d = (x,y) => 100*(y/x-1), sg = v => (v >= 0 ? "+" : "−") + it(Math.abs(v), Math.abs(v) < 10 ? 1 : 0) + "%";
+  if (a.price && b.price && Math.abs(d(a.price,b.price)) >= 1) n.push(`Prezzo ${sg(d(a.price,b.price))}: da ${usd(Math.round(a.price))} a ${usd(Math.round(b.price))}.`);
+  if (a.upd !== b.upd) n.push(`È uscito un report nuovo (${new Date(b.upd).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})}).` + (a.head !== b.head ? ` Il titolo ora è: «${b.head}».` : ""));
+  if (a.up !== b.up || a.down !== b.down) n.push(`Segnali: al rialzo da ${a.up} a ${b.up}, al ribasso da ${a.down} a ${b.down}.`);
+  if (a.fund != null && b.fund != null && (Math.sign(a.fund) !== Math.sign(b.fund) || Math.abs(b.fund-a.fund) >= 5e-6)) n.push(`Funding da ${it(100*a.fund,4)}% a ${it(100*b.fund,4)}% all’ora` + (Math.sign(a.fund) !== Math.sign(b.fund) ? ": ha cambiato segno." : "."));
+  if (a.oi && b.oi && Math.abs(d(a.oi,b.oi)) >= 2) n.push(`Posizioni aperte con la leva ${sg(d(a.oi,b.oi))}: ${d(a.oi,b.oi) > 0 ? "entrano nuove scommesse" : "si chiudono posizioni, anche liquidate"}.`);
+  if (a.ls != null && b.ls != null && Math.abs(b.ls-a.ls) >= .03) n.push(`Conti long da ${pct(100*a.ls)} a ${pct(100*b.ls)}.`);
+  if (a.dvol && b.dvol && Math.abs(b.dvol-a.dvol) >= 3) n.push(`Volatilità attesa da ${Math.round(a.dvol)} a ${Math.round(b.dvol)}: ${b.dvol > a.dvol ? "il mercato si aspetta movimenti più grandi" : "il mercato si è calmato"}.`);
+  return n; }
+$("r-refresh").onclick = async () => { const btn = $("r-refresh"), box = $("news"); btn.disabled = true; btn.textContent = "Aggiorno…"; const a = BASE ?? snap();
+  try { const r = await fetch("report.json?t=" + Date.now(),{cache:"no-store"}); if (r.ok) R = await r.json(); } catch {}
+  CANDLES = {}; await Promise.allSettled([livePrice(), liveMarket()]); renderReport(); const b = snap(), n = newsOf(a,b); BASE = b; await renderChart();
+  const since = new Date(a.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}), dp = a.price && b.price ? 100*(b.price/a.price-1) : 0;
+  box.hidden = false; box.replaceChildren(el("h3",{textContent:n.length ? `Novità grosse dalle ${since}` : `Dati aggiornati: nessuna novità grossa dalle ${since}`}), n.length ? el("ul",{},...n.map(t => el("li",{textContent:t}))) : el("p",{textContent:`Prezzo ${usd(Math.round(b.price))} (${dp >= 0 ? "+" : "−"}${it(Math.abs(dp),2)}%). Ho ricontrollato prezzo, report, funding, posizioni aperte, long e short e volatilità.`}));
+  btn.disabled = false; btn.textContent = "Aggiorna i dati"; };
 /* ---------- versione nuova della pagina: avviso con un pulsante, i dati restano ---------- */
 const VERSION = document.querySelector('meta[name="app-version"]')?.content ?? "";
 async function checkVersion() { if (!VERSION || location.protocol === "file:") return; try { const v = (await ask("version.json?t=" + Date.now())).v;
@@ -572,7 +685,7 @@ $("import").onchange = async ev => { const f = ev.target.files[0]; ev.target.val
   $("eur").onchange = () => { S.eur = $("eur").checked; save(); render(); renderFx(); if (S.eur) livePrice(); };
   try { if (!localStorage.getItem("simulatore-bitcoin-ok")) { $("intro").showModal(); $("intro").addEventListener("close", () => { try { localStorage.setItem("simulatore-bitcoin-ok","1"); } catch {} }, {once:true}); } } catch {}
   $("cl-add").onclick = addClose; $("closes").addEventListener("change", ev => { if (ev.target.id !== "cl-price" && ev.target.id !== "cl-pct") renderCloses(); });
-  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); checkVersion(); } }); checkVersion(); setInterval(() => { if (!document.hidden) checkVersion(); }, 300000); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
+  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); if (MC && !$("report").hidden) drawChart(CANDLES[TF]); }); ro.observe($("cv")); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); checkVersion(); } }); checkVersion(); setInterval(() => { if (!document.hidden) checkVersion(); }, 300000); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
   livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
 })();
 /* per le prove automatiche (tests/test_audit.py): solo lettura e calcolo, nessun dato esce dalla pagina */
