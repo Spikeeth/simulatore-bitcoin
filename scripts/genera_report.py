@@ -266,7 +266,17 @@ def avvisi(r, old_price, why):
         ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
-        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + note)
+        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nOggi i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
+
+def extra(r):
+    out = ''
+    v = r.get('verifica') or {}
+    if v.get('band') and len(v['band']) > 7:
+        b = v['band'][7]; out += f"\nFra 7 giorni, con la volatilità di oggi: metà dei percorsi fra {usd(b[1])} e {usd(b[3])}, 9 su 10 fra {usd(b[0])} e {usd(b[4])}. Non è una previsione."
+    m = r.get('liqmap') or {}
+    if m.get('bigLong'): out += f"\nLong da liquidare (Hyperliquid): il gruppo più grande è fra {usd(m['bigLong'][0])} e {usd(m['bigLong'][1])}, {it(m['bigLong'][2])} BTC."
+    if m.get('bigShort'): out += f"\nShort da liquidare: il gruppo più grande è fra {usd(m['bigShort'][0])} e {usd(m['bigShort'][1])}, {it(m['bigShort'][3])} BTC."
+    return out
 
 def due():
     """Decide se è ora: le 7 italiane, un'ora dopo un evento, o un movimento forte del prezzo."""
