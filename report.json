@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-11T06:51:00Z",
- "price": 46925,
+ "updated": "2026-12-11T07:08:00Z",
+ "price": 46816,
  "realized": 51310,
  "worstDay": {
   "pct": 20.5,
@@ -261,20 +261,20 @@
   ],
   [
    "2026-12-11",
-   46925
+   46816
   ]
  ],
  "headline": "Bitcoin vale meno di quanto il mercato lo ha pagato in media",
- "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.310 $. Oggi vale 46.925 $, il 9% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.310 $. Oggi vale 46.816 $, il 9% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "46.925 $",
-     "0% da ieri. Poco mosso rispetto a ieri.",
-     "neutral"
+     "46.816 $",
+     "−4,2% in 24 ore. Nel breve il prezzo scende.",
+     "down"
     ],
     [
      "Dal massimo",
@@ -295,7 +295,7 @@
      "down"
     ]
    ],
-   "at": "2026-12-11T06:51:00Z",
+   "at": "2026-12-11T07:08:00Z",
    "fast": true
   },
   {
@@ -328,18 +328,18 @@
    "rows": [
     [
      "Posizioni aperte su Hyperliquid",
-     "42.681 BTC",
+     "42.728 BTC",
      "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
     [
      "Funding, all’ora",
-     "0,0001%",
+     "0,0005%",
      "È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Basso: né euforia né panico.",
      "neutral"
     ]
    ],
-   "at": "2026-12-11T06:51:00Z",
+   "at": "2026-12-11T07:08:00Z",
    "fast": true
   },
   {
@@ -366,24 +366,24 @@
    "rows": [
     [
      "S&P 500",
-     "7.046",
-     "−2,9%. La Borsa americana scende e Bitcoin spesso la segue.",
+     "7.047",
+     "−2,9% nell’ultima seduta. Bitcoin spesso segue la Borsa americana.",
      "down"
     ],
     [
      "Nasdaq",
      "23.334",
-     "−3,0%. I titoli tecnologici scendono: chi investe è più prudente.",
+     "−3,0% nell’ultima seduta: sono i titoli tecnologici, i più vicini a Bitcoin.",
      "down"
     ],
     [
      "Titoli di Stato a 10 anni",
-     "4,97%",
-     "rendimento dopo il dato sull’inflazione. Rendimenti alti rendono più interessanti le obbligazioni rispetto a Bitcoin.",
-     "down"
+     "4,93%",
+     "Rendimento, −0,05 punti in tre settimane. Quasi fermo.",
+     "neutral"
     ]
    ],
-   "at": "2026-12-10T21:00:00Z",
+   "at": "2026-12-10",
    "fast": false
   },
   {
@@ -398,17 +398,17 @@
     [
      "Inflazione USA",
      "3,7%",
-     "novembre, annua: la Fed punta al 2%. Inflazione lontana dal 2%: la Fed potrebbe tenere i tassi alti più a lungo.",
+     "novembre, annua (BLS). La Fed punta al 2%: se resta alta, i tassi restano alti più a lungo.",
      "down"
     ],
     [
      "Prossime date",
-     "8, 13 e 27 gennaio",
-     "lavoro, inflazione, decisione Fed. Nei giorni di questi dati il prezzo si muove di più, in un senso o nell’altro.",
+     "8, 13, 27 gennaio",
+     "Lavoro, inflazione, decisione Fed. In quei giorni il prezzo si muove di più, in un senso o nell’altro.",
      "neutral"
     ]
    ],
-   "at": "2026-12-10",
+   "at": "2026-12-11",
    "fast": false
   },
   {
@@ -434,14 +434,12 @@
  "pro": [
   "Prezzo sotto la media pagata dal mercato: dal 2012 solo in cinque ribassi.",
   "Funding basso: pochi pagano per stare al rialzo, quindi poca euforia.",
-  "Ultime 3 sedute: I fondi ETF americani stanno comprando Bitcoin: domanda in più."
+  "ETF americani, ultime 3 sedute +809 milioni $: i fondi ETF americani stanno comprando Bitcoin: domanda in più (dato del 9 dicembre)."
  ],
  "con": [
-  "Le 10 sedute prima: Prima i fondi avevano venduto molto.",
-  "S&P 500: La Borsa americana scende e Bitcoin spesso la segue.",
-  "Nasdaq: I titoli tecnologici scendono: chi investe è più prudente.",
-  "Titoli di Stato a 10 anni: Rendimenti alti rendono più interessanti le obbligazioni rispetto a Bitcoin.",
-  "Tassi Fed: La Fed ha appena alzato i tassi: il denaro costa di più e chi investe rischia meno."
+  "Borsa americana in calo del 2,9% nell’ultima seduta.",
+  "Inflazione americana al 3,7%, lontana dall’obiettivo del 2%.",
+  "ETF americani, le 10 sedute prima −4,1 miliardi $: prima i fondi avevano venduto molto (dato del 9 dicembre)."
  ],
  "unknown": [
   "Cinque ribassi sono pochi per parlare di probabilità.",
@@ -554,14 +552,11 @@
    "why": "la decisione della Fed"
   }
  ],
- "errors": [
-  "Borsa americana: The read operation timed out",
-  "Economia: FRED non risponde"
- ],
+ "errors": [],
  "funding": {
-  "now": -1.5035e-06,
-  "avg": 6.576078584474886e-06,
-  "worst": 1.1156360416666667e-05,
+  "now": 1.4234e-06,
+  "avg": 6.574814132420092e-06,
+  "worst": 1.115394611111111e-05,
   "hours": 8760
  },
  "eurusd": {
