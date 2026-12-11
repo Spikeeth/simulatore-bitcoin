@@ -441,6 +441,7 @@ $("import").onchange = async ev => { const f = ev.target.files[0]; if (!f) retur
   $("dca-every").onchange = () => { S.dca.every = $("dca-every").value; save(); renderDca(); }; $("dca-from").onchange = () => { if ($("dca-from").value) { S.dca.from = $("dca-from").value; save(); renderDca(); } };
   $("eur").onchange = () => { S.eur = $("eur").checked; save(); render(); renderFx(); if (S.eur) livePrice(); };
   try { if (!localStorage.getItem("simulatore-bitcoin-ok")) { $("intro").showModal(); $("intro").addEventListener("close", () => { try { localStorage.setItem("simulatore-bitcoin-ok","1"); } catch {} }, {once:true}); } } catch {}
-  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
+  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); } }); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
+  livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
 })();
 }
