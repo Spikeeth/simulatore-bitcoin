@@ -1,16 +1,12 @@
 {
- "updated": "2026-12-10T22:44:00Z",
- "price": 46954,
- "realized": 51370,
+ "updated": "2026-12-11T06:51:00Z",
+ "price": 46925,
+ "realized": 51310,
  "worstDay": {
   "pct": 20.5,
   "date": "2026-12-04"
  },
  "series": [
-  [
-   "2026-10-08",
-   81754
-  ],
   [
    "2026-10-09",
    82636
@@ -261,20 +257,24 @@
   ],
   [
    "2026-12-10",
-   46954
+   46920
+  ],
+  [
+   "2026-12-11",
+   46925
   ]
  ],
  "headline": "Bitcoin vale meno di quanto il mercato lo ha pagato in media",
- "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.370 $. Oggi vale 46.954 $, il 9% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.310 $. Oggi vale 46.925 $, il 9% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "46.954 $",
-     "−7% da ieri. Nel breve il prezzo scende.",
-     "down"
+     "46.925 $",
+     "0% da ieri. Poco mosso rispetto a ieri.",
+     "neutral"
     ],
     [
      "Dal massimo",
@@ -295,7 +295,7 @@
      "down"
     ]
    ],
-   "at": "2026-12-10T22:44:00Z",
+   "at": "2026-12-11T06:51:00Z",
    "fast": true
   },
   {
@@ -303,7 +303,7 @@
    "rows": [
     [
      "Prezzo medio del mercato",
-     "51.370 $",
+     "51.310 $",
      "Quanto hanno pagato in media, tutti insieme, i possessori di Bitcoin. Il prezzo è sotto: in passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
      "up"
     ],
@@ -315,12 +315,12 @@
     ],
     [
      "Giorni di fila sotto la media",
-     "6",
+     "7",
      "Da quanti giorni il prezzo resta sotto la media pagata dal mercato. Non indica una direzione.",
      "neutral"
     ]
    ],
-   "at": "2026-12-09",
+   "at": "2026-12-10",
    "fast": false
   },
   {
@@ -328,18 +328,18 @@
    "rows": [
     [
      "Posizioni aperte su Hyperliquid",
-     "43.501 BTC",
+     "42.681 BTC",
      "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
     [
      "Funding, all’ora",
-     "0,0008%",
+     "0,0001%",
      "È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Basso: né euforia né panico.",
      "neutral"
     ]
    ],
-   "at": "2026-12-10T22:44:00Z",
+   "at": "2026-12-11T06:51:00Z",
    "fast": true
   },
   {
@@ -423,11 +423,11 @@
     [
      "Stablecoin in circolazione",
      "281 miliardi $",
-     "−2,9% in un mese. Sono dollari digitali pronti a comprare crypto: se calano, la liquidità esce.",
+     "−2,7% in un mese. Sono dollari digitali pronti a comprare crypto: se calano, la liquidità esce.",
      "down"
     ]
    ],
-   "at": "2026-12-10",
+   "at": "2026-12-11",
    "fast": false
   }
  ],
@@ -450,7 +450,7 @@
  ],
  "levels": [
   {
-   "price": 46250,
+   "price": 46200,
    "ratio": 0.9,
    "why": "10% sotto la media del mercato",
    "after": [
@@ -463,7 +463,7 @@
    "low": -39
   },
   {
-   "price": 43650,
+   "price": 43600,
    "ratio": 0.85,
    "why": "15% sotto la media del mercato",
    "after": [
@@ -475,7 +475,7 @@
    "low": -33
   },
   {
-   "price": 41100,
+   "price": 41050,
    "ratio": 0.8,
    "why": "20% sotto la media del mercato",
    "after": [
@@ -486,7 +486,7 @@
    "low": -22
   },
   {
-   "price": 38550,
+   "price": 38500,
    "ratio": 0.75,
    "why": "25% sotto la media, dove si fermò il ribasso del 2022",
    "after": [
@@ -496,7 +496,7 @@
    "low": -22
   },
   {
-   "price": 35450,
+   "price": 35400,
    "ratio": 0.69,
    "why": "31% sotto la media, dove si fermò il ribasso del 2018",
    "after": [
@@ -509,7 +509,6 @@
  "dailyAt": "07:00",
  "auto": true,
  "drops": [
-  0.8,
   3.9,
   5.4,
   7.3,
@@ -538,7 +537,8 @@
   1.2,
   2.6,
   1.1,
-  6.9
+  7.4,
+  1.1
  ],
  "extra": [
   {
@@ -559,9 +559,9 @@
   "Economia: FRED non risponde"
  ],
  "funding": {
-  "now": 1.25e-05,
-  "avg": 6.576204931506849e-06,
-  "worst": 1.115914388888889e-05,
+  "now": -1.5035e-06,
+  "avg": 6.576078584474886e-06,
+  "worst": 1.1156360416666667e-05,
   "hours": 8760
  },
  "eurusd": {
