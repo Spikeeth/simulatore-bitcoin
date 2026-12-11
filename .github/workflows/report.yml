@@ -1,7 +1,7 @@
 name: Report Bitcoin
 on:
   schedule:
-    - cron: "7 * * * *"   # ogni ora: lo script decide se è il momento (7:00 italiane, eventi, movimenti forti)
+    - cron: "17,43 * * * *"   # due volte all’ora, a minuti poco affollati (GitHub salta spesso gli avvii allo scoccare dell’ora): lo script decide se è il momento
   workflow_dispatch:       # anche da cron-job.org: senza "forza" lo script decide da solo se è il momento
     inputs:
       forza:
