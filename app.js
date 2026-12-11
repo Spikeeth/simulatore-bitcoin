@@ -1,7 +1,7 @@
 "use strict";
 {
 const $ = id => document.getElementById(id), KEY = "simulatore-bitcoin-v1", LEVERS = [2,3,5,10,15,20,25,30,40], TIERS = [[0,.0125,0],[150e6,.025,1875000]];
-let R = null, price = 0, S = {deposits:[], entries:null, opened:null, scope:"all", target:null, eur:false, dca:null, back:null}, timer;
+let R = null, price = 0, S = {deposits:[], entries:null, opened:null, scope:"all", target:null, eur:false, dca:null, back:null, closes:[]}, timer;
 const FEES = {lev:[.00015,.00045], spot:[.0004,.0007]}; // Hyperliquid, livello base: ordine limite in apertura, a mercato in chiusura
 
 /* ---------- numeri ---------- */
@@ -34,7 +34,7 @@ const save = () => { try { localStorage.setItem(KEY,JSON.stringify(S)); } catch 
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)); if (!d || !Array.isArray(d.deposits)) return;
-    S.deposits = d.deposits.filter(x => good(x.amount) && /^\d{4}-\d\d-\d\d$/.test(x.date)); S.opened = d.opened ?? null; S.scope = d.scope === "filled" ? "filled" : "all"; S.target = good(d.target) ? d.target : null; S.eur = d.eur === true; S.dca = d.dca && typeof d.dca === "object" ? d.dca : null; S.back = d.back && typeof d.back === "object" ? d.back : null;
+    S.deposits = d.deposits.filter(x => good(x.amount) && /^\d{4}-\d\d-\d\d$/.test(x.date)); S.opened = d.opened ?? null; S.scope = d.scope === "filled" ? "filled" : "all"; S.target = good(d.target) ? d.target : null; S.eur = d.eur === true; S.dca = d.dca && typeof d.dca === "object" ? d.dca : null; S.back = d.back && typeof d.back === "object" ? d.back : null; S.closes = Array.isArray(d.closes) ? d.closes.filter(c => c && ["lev","short","spot"].includes(c.what) && good(c.price) && c.part > 0 && c.part <= 1).map(c => ({id:String(c.id), what:c.what, part:c.part, how:c.how === "reduce" ? "reduce" : "market", price:c.price, date:/^\d{4}-\d\d-\d\d$/.test(c.date) ? c.date : today(), done:c.done !== false})) : [];
     if (Array.isArray(d.entries)) S.entries = d.entries.filter(e => good(e.price)).map(e => ({id:String(e.id), type:["lev","short"].includes(e.type) ? e.type : "spot", amount:e.amount >= 0 ? e.amount : 0, price:e.price, lev:LEVERS.includes(e.lev) ? e.lev : 3, extra:e.extra > 0 ? e.extra : 0, auto:Boolean(e.auto), from:e.from ?? true, filled:/^\d{4}/.test(e.filled) ? e.filled : null, sl:good(e.sl) ? e.sl : null, tp:good(e.tp) ? e.tp : null}));
   } catch {}
 }
@@ -44,7 +44,7 @@ function change(fn, message) {
 }
 
 /* ---------- calcoli ---------- */
-const capital = () => round(S.deposits.reduce((s,d) => s+d.amount,0)), paid = e => round(e.amount+(e.type !== "spot" ? e.extra : 0)), used = () => round(S.entries.reduce((s,e) => s+paid(e),0));
+const capital = () => round(S.deposits.reduce((s,d) => s+d.amount,0)), paid = e => round(e.amount+(e.type !== "spot" ? e.extra : 0)), used = () => round(S.entries.reduce((s,e) => s+paid(e),0)-(S.closes.length ? closed().released : 0)), cash = () => round(capital()+(S.closes.length ? closed().realized : 0));
 const fromReport = () => R.levels.map(l => ({id:uid(),type:"spot",amount:0,price:l.price,lev:3,extra:0,auto:true,from:true,filled:null,sl:null,tp:null}));
 const sideOf = e => e.type === "short" ? -1 : 1, notional = e => e.amount*(e.type === "spot" ? 1 : e.lev), feeOf = e => notional(e)*(e.type === "spot" ? FEES.spot[0]+FEES.spot[1] : FEES.lev[0]+FEES.lev[1]);
 /* Gli importi non toccati si dividono in parti uguali ciò che resta. */
@@ -64,21 +64,37 @@ function positions(list, s=1) {
   const lev = list.filter(e => e.type === (s === 1 ? "lev" : "short") && e.amount > 0), out = []; let p = null;
   const open = (es) => { const add = es.reduce((a,e) => ({q:a.q+e.amount*e.lev/e.price, basis:a.basis+e.amount*e.lev, margin:a.margin+paid(e)}),{q:0,basis:0,margin:0}), old = p && !p.dead ? p : null;
     if (!old) out.push(p = {es:[],q:0,basis:0,margin:0,steps:{},side:s}); p.es.push(...es); for (const k of ["q","basis","margin"]) p[k] += add[k]; p.avg = p.basis/p.q; p.liq = liqOf(p.q,p.basis,p.margin,s); for (const e of es) p.steps[e.id] = {liq:p.liq,margin:p.margin,q:p.q,basis:p.basis,n:p.es.length,side:s}; };
-  const done = lev.filter(e => e.filled); if (done.length) open(done);
+  const done = lev.filter(e => e.filled); if (done.length) { open(done); applyCloses(p, s === 1 ? "lev" : "short"); }
   for (const e of lev.filter(e => !e.filled).sort((a,b) => s*(b.price-a.price))) { if (p && p.liq && s*(p.liq-e.price) >= 0) p.dead = true; open([e]); }
   return out;
 }
+/* Chiusure già fatte: tolgono una parte della posizione al prezzo indicato. Il margine si libera in proporzione, la leva resta la stessa. */
+function applyCloses(p, what) {
+  p.realized = 0; p.released = 0; p.closed = 0;
+  for (const c of S.closes.filter(c => c.done && c.what === what).sort((a,b) => a.date.localeCompare(b.date))) { if (!p.q) break;
+    const f = c.part, pnl = p.side*f*(p.q*c.price-p.basis); p.realized += Math.max(-f*p.margin,pnl); p.released += f*p.margin; p.closed++;
+    p.q *= 1-f; p.basis *= 1-f; p.margin *= 1-f; p.avg = p.q ? p.basis/p.q : 0; p.liq = p.q ? liqOf(p.q,p.basis,p.margin,p.side) : 0; }
+}
+function spotClosed() { // spot già venduto: quota rimasta e guadagno incassato
+  const own = S.entries.filter(e => e.type === "spot" && e.filled && e.amount > 0); let k = 1, realized = 0, released = 0; const q0 = own.reduce((s,e) => s+e.amount/e.price,0), c0 = own.reduce((s,e) => s+e.amount,0);
+  for (const c of S.closes.filter(c => c.done && c.what === "spot").sort((a,b) => a.date.localeCompare(b.date))) { realized += c.part*k*(q0*c.price-c0); released += c.part*k*c0; k *= 1-c.part; }
+  return {k, realized, released};
+}
+function closed() { const l = positions(S.entries,1)[0], sh = positions(S.entries,-1)[0], sp = spotClosed(); return {realized:(l?.realized ?? 0)+(sh?.realized ?? 0)+sp.realized, released:(l?.released ?? 0)+(sh?.released ?? 0)+sp.released, l, sh, sp}; }
 const allPos = list => [...positions(list,1),...positions(list,-1)];
 const stepOf = (e, list=S.entries) => allPos(list).find(p => p.steps[e.id])?.steps[e.id];
 const spotAvg = list => { const l = list.filter(e => e.type === "spot" && e.amount > 0), q = l.reduce((s,e) => s+e.amount/e.price,0); return q ? l.reduce((s,e) => s+e.amount,0)/q : 0; };
 function portfolio(P, scope=S.scope) { // per entrare tutti il prezzo scende fino al long più basso e sale fino allo short più alto
   const list = S.entries.filter(e => e.amount > 0 && (scope === "all" || e.filled)), up = list.filter(e => e.type !== "short"), dn = list.filter(e => e.type === "short");
   const floor = scope === "all" && up.length ? Math.min(...up.map(e => e.price)) : Infinity, ceil = scope === "all" && dn.length ? Math.max(...dn.map(e => e.price)) : 0, lo = Math.min(P,floor), hi = Math.max(P,ceil);
-  let v = capital(), dead = [], fees = 0; for (const e of list) fees += feeOf(e);
-  for (const e of list) if (e.type === "spot") { const x = e.sl && lo <= e.sl ? e.sl : e.tp && P >= e.tp ? e.tp : P; v += e.amount*x/e.price-e.amount; }
-  for (const p of allPos(list)) {
-    const s = p.side, hit = p.dead || (p.liq && (s === 1 ? lo <= p.liq : hi >= p.liq));
-    if (!p.es.some(e => e.sl || e.tp)) { if (hit) { v -= p.margin; dead.push(p.liq); } else v += Math.max(-p.margin,s*(p.q*P-p.basis)); continue; }
+  const sp = spotClosed(), wait = what => S.closes.filter(c => !c.done && c.what === what).sort((a,b) => what === "short" ? b.price-a.price : a.price-b.price);
+  let v = capital()+sp.realized, dead = [], fees = 0; for (const e of list) fees += feeOf(e);
+  let spotRest = 1; for (const c of wait("spot")) if (P >= c.price) { const own = list.filter(e => e.type === "spot" && e.filled); v += c.part*spotRest*own.reduce((s,e) => s+e.amount*sp.k*(c.price/e.price-1),0); spotRest *= 1-c.part; }
+  for (const e of list) if (e.type === "spot") { const k = e.filled ? sp.k*spotRest : 1, x = e.sl && lo <= e.sl ? e.sl : e.tp && P >= e.tp ? e.tp : P; v += k*(e.amount*x/e.price-e.amount); }
+  for (const p0 of allPos(list)) { const p = {...p0}, s = p.side; v += p.realized ?? 0;
+    if (p.closed === undefined || !p.es.some(e => e.filled)) {} else for (const c of wait(s === 1 ? "lev" : "short")) if (s*(P-c.price) >= 0 && p.q) { const f = c.part; v += Math.max(-f*p.margin, s*f*(p.q*c.price-p.basis)); p.q *= 1-f; p.basis *= 1-f; p.margin *= 1-f; }
+    const hit = p.dead || (p.liq && (s === 1 ? lo <= p.liq : hi >= p.liq));
+    if (p.closed || p.q !== p0.q || !p.es.some(e => e.sl || e.tp)) { if (hit) { v -= p.margin; dead.push(p.liq); } else v += Math.max(-p.margin,s*(p.q*P-p.basis)); continue; }
     let lost = false; for (const e of p.es) { const q = e.amount*e.lev/e.price, stop = e.sl && (s === 1 ? lo <= e.sl && e.sl > (p.liq || 0) : hi >= e.sl && (!p.liq || e.sl < p.liq));
       const pnl = stop ? s*q*(e.sl-e.price) : hit ? -paid(e) : e.tp && s*(P-e.tp) >= 0 ? s*q*(e.tp-e.price) : s*q*(P-e.price); if (!stop && hit) lost = true; v += Math.max(-paid(e),pnl); }
     if (lost) dead.push(p.liq);
@@ -145,7 +161,7 @@ function drawSea() { SVG = true; try {
   const gapY = Math.min(34,(H-36)/Math.max(1,S.entries.length-1)), tall = Math.min(30,gapY-2), r = Math.min(9,tall/2-2); /* tanti ingressi: le etichette si restringono */
   const order = S.entries.map(e => [e,y(e.price)]).sort((a,b) => a[1]-b[1]), pos = order.map(o => Math.max(18,Math.min(H-18,o[1]))); for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i],pos[i-1]+gapY); for (let i = pos.length-1, m = H-18; i >= 0; i--, m -= gapY) pos[i] = Math.min(pos[i],m);
   let step = 2000; while ((hi-lo)/step > 14) step *= 2; let g = ""; for (let p = Math.ceil(lo/step)*step; p < hi; p += step) g += `<path d="M0 ${y(p)}h10" stroke="${p > R.realized ? "#04263a" : "#fff"}" stroke-opacity=".7" stroke-width="2"/>`;
-  const lines = [{at:R.realized,t:"Media mercato ",c:"#fff"},{at:price,t:"Adesso ",c:"#fff",dash:1}]; if (avg) lines.push({at:avg,t:pos1.length && spotAvg(set) ? "Medio leva " : "Tuo medio ",c:"#6ff0bd"}); for (const p of pos1) if (p.liq) lines.push({at:p.liq,t:p.side === 1 ? "Liquidazione " : "Liq. short ",c:"#ffa3a7"});
+  const lines = [{at:R.realized,t:"Media mercato ",c:"#fff"},{at:price,t:"Adesso ",c:"#fff",dash:1}]; if (avg) lines.push({at:avg,t:pos1.length && spotAvg(set) ? "Medio leva " : "Tuo medio ",c:"#6ff0bd"}); for (const c of S.closes) if (!c.done) lines.push({at:c.price,t:"Reduce-only ",c:"#ffd166",dash:1}); for (const p of pos1) if (p.liq) lines.push({at:p.liq,t:p.side === 1 ? "Liquidazione " : "Liq. short ",c:"#ffa3a7"});
   lines.sort((a,b) => b.at-a.at); let low = -9; for (const l of lines) { l.y = y(l.at); if (l.y > H) continue; l.ty = low = Math.max(14,l.y-7,low+18); }
   for (const l of lines) if (l.ty) { const sky = l.ty < w; g += `<path d="M0 ${l.y}H${l.at === R.realized ? W : W-158}" stroke="${l.c}" stroke-width="${l.dash ? 2 : 3}" ${l.dash ? 'stroke-dasharray="3 6"' : ""}/><text ${sky ? 'class="sky"' : `style="fill:${l.c};stroke:#0a4f66;stroke-width:4px;paint-order:stroke;stroke-linejoin:round"`} x="14" y="${l.ty}">${l.t}${usd(l.at)}</text>`; }
   order.forEach(([e,at],i) => { const col = e.filled ? "#35d39b" : "#f7931a", tx = W-123, ty = pos[i];
@@ -190,7 +206,7 @@ function renderBalance() { // il conto dei segnali di oggi, senza pesi nascosti
 function renderReport() {
   const open = S.opened === R.updated, at = new Date(R.updated); $("water").textContent = "Linea bianca: media pagata dal mercato, " + usd(R.realized); $("when").textContent = "Dati delle " + at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) + " " + del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"})) + ", ora italiana";
   $("r-title").textContent = R.headline; $("r-sum").textContent = sumText(); $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = sumText(); }
-  $("groups").replaceChildren(...R.groups.map(g => el("div",{className:stale(g) ? "old" : ""},el("h3",{},g.name,el("small",{textContent:stamp(g)})),el("dl",{},...g.rows.map(([a,b,c,l]) => el("div",{},el("dt",{textContent:a}),el("dd",{className:"num",textContent:b}),l ? el("span",{className:"lean "+l,textContent:LEAN[l]}) : "",el("small",{textContent:c})))))));
+  $("groups").replaceChildren(...R.groups.map(g => el("div",{className:stale(g) ? "old" : ""},el("h3",{},g.name,g.name === "On-chain" ? info("onchain","on-chain") : g.name.startsWith("ETF") ? info("etf","un ETF") : "",el("small",{textContent:stamp(g)})),el("dl",{},...g.rows.map(([a,b,c,l]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),l ? el("span",{className:"lean "+l,textContent:LEAN[l]}) : "",el("small",{textContent:c})))))));
   renderBalance();
   for (const k of ["pro","con","unknown"]) $(k).replaceChildren(...R[k].map(t => el("li",{textContent:t}))); $("sources").textContent = "Fonti: " + R.sources;
 }
@@ -222,8 +238,8 @@ function marginBox(m) {
 function entryRow(e) {
   const box = el("article",{className:"entry"}); box.dataset.id = e.id; const head = el("header",{},el("div",{},el("span",{className:"tag"}),el("h3",{})),el("button",{type:"button",className:"link",textContent:"Elimina"}));
   const type = el("select",{},new Option("Spot","spot"),new Option("Leva ↑","lev"),new Option("Short ↓","short")); type.value = e.type; const lev = el("select",{},...LEVERS.map(l => new Option(l+"×",l))); lev.value = e.lev;
-  const amount = el("input",{inputMode:"decimal",autocomplete:"off",value:e.amount ? plain(e.amount) : "",placeholder:"200"}), at = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.price)}), levLabel = el("label",{},"Leva",lev);
-  box.append(head,el("div",{className:"fields"},el("label",{},"Tipo",type),el("label",{},"Quanto metti, $",amount),el("label",{className:"at-l"},el("span",{className:"at-t"},"Compro a, $"),at),levLabel,el("div",{className:"liq"},el("span",{className:"liq-l"}),el("output",{className:"num"}))),el("small",{className:"alone"}),el("div",{className:"fill"}),el("details",{className:"sltp"}),el("p",{className:"drop"}),el("small",{className:"hist"}),el("p",{className:"extra"}),el("p",{className:"rest"}),el("div",{className:"alerts"}));
+  const amount = el("input",{inputMode:"decimal",autocomplete:"off",value:e.amount ? plain(e.amount) : "",placeholder:"200"}), at = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.price)}), levLabel = el("label",{},el("span",{},"Leva",info("leva","la leva")),lev);
+  box.append(head,el("div",{className:"fields"},el("label",{},el("span",{},"Tipo",info("tipo","spot, leva e short")),type),el("label",{},"Quanto metti, $",amount),el("label",{className:"at-l"},el("span",{className:"at-t"},"Compro a, $"),at),levLabel,el("div",{className:"liq"},el("span",{},el("span",{className:"liq-l"}),info("liquidazione","la liquidazione")),el("output",{className:"num"}))),el("small",{className:"alone"}),el("div",{className:"fill"}),el("details",{className:"sltp"}),el("p",{className:"drop"}),el("small",{className:"hist"}),el("p",{className:"extra"}),el("p",{className:"rest"}),el("div",{className:"alerts"}));
   head.lastChild.setAttribute("aria-label","Elimina l’ingresso a "+usd(e.price)); head.lastChild.onclick = () => change(() => S.entries = S.entries.filter(x => x.id !== e.id),"Ingresso eliminato.");
   const live = () => S.entries.find(x => x.id === e.id);
   const c = el("input",{type:"checkbox",checked:Boolean(e.filled)}), d = el("input",{type:"date",value:e.filled ?? "",max:today(),hidden:!e.filled}); d.setAttribute("aria-label","Data di esecuzione"); c.onchange = () => enter(e.id,c.checked); d.onchange = () => { if (d.value) change(() => live().filled = d.value); };
@@ -238,7 +254,7 @@ function entryRow(e) {
   const sl = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.sl),placeholder:"nessuno"}), tp = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.tp),placeholder:"nessuno"}), dt = box.querySelector(".sltp");
   const opt = (input,k) => { input.oninput = () => { const t = input.value.trim(), n = parse(t), bad = t !== "" && !good(n); input.setAttribute("aria-invalid",bad); if (bad) return; live()[k] = t === "" ? null : n; live().auto = false; save(); refresh(); }; input.onblur = () => { const n = parse(input.value); if (good(n)) input.value = plain(n); }; };
   opt(sl,"sl"); opt(tp,"tp"); dt.open = Boolean(e.sl || e.tp);
-  dt.append(el("summary",{},"Stop loss e take profit ",el("small",{textContent:"facoltativi ma consigliati"})),el("div",{className:"sltp-f"},el("label",{},"Stop loss, chiudi in perdita a $",sl),el("label",{},"Take profit, chiudi in guadagno a $",tp)),el("small",{className:"sltp-n"}));
+  dt.append(el("summary",{},"Stop loss",info("stop","lo stop loss")," e take profit",info("take","il take profit")," ",el("small",{textContent:"facoltativi ma consigliati"})),el("div",{className:"sltp-f"},el("label",{},"Stop loss, chiudi in perdita a $",sl),el("label",{},"Take profit, chiudi in guadagno a $",tp)),el("small",{className:"sltp-n"}));
   return box;
 }
 function refresh() { // aggiorna i risultati senza ridisegnare i campi in cui si sta scrivendo
@@ -252,7 +268,7 @@ function refresh() { // aggiorna i risultati senza ridisegnare i campi in cui si
     const out = box.querySelector("output"); out.className = "num" + (L ? " down" : ""); out.textContent = e.type === "spot" ? "Nessuna" : !e.amount ? "Scrivi l’importo" : L ? usd(L) + ", " + (sideOf(e) === 1 ? "−" : "+") + pct(100*sideOf(e)*(1-L/(e.filled ? step.basis/step.q : e.price))) : "Nessuna";
     const h = box.querySelector(".hist"); h.hidden = !lvl; const up = lvl?.after.filter(n => n > 0).length; h.textContent = (lvl ? (lvl.after.length === 1 ? "Livello raggiunto in un solo ribasso storico. Sei mesi dopo il rendimento era " + (lvl.after[0] > 0 ? "positivo" : "negativo") : "Livello raggiunto in " + lvl.after.length + " ribassi storici. Sei mesi dopo, il rendimento era positivo in " + up + " casi su " + lvl.after.length) + ": " + lvl.after.map(n => (n > 0 ? "+" : "−") + Math.abs(n) + "%").join(", ") + ". " + (lvl.low ? "Prima di risalire è sceso fino a un altro " + Math.abs(lvl.low) + "%." : "") : "");
     box.querySelector(".alerts").replaceChildren(...warnings(e).map(w => el("div",{className:"warn" + (w.hard ? " hard" : "")},w.t,w.acts ? el("div",{},...w.acts.map(a => { const b = el("button",{type:"button",className:"link",textContent:a.label}); b.onclick = () => change(a.do,"Fatto: " + a.label.toLowerCase() + "."); return b; })) : null, w.margin ? marginBox(w.margin) : null)));
-    rest = round(rest-paid(e)); const line = box.querySelector(".rest"), over = capital() && rest < -.05; line.hidden = !capital(); line.replaceChildren("Margine residuo per gli altri ingressi: ",el("strong",{className:"num",textContent:exact(Math.max(0,rest < .05 ? 0 : rest))}));
+    rest = round(rest-paid(e)); const line = box.querySelector(".rest"), over = capital() && rest < -.05; line.hidden = !capital(); line.replaceChildren("Margine residuo per gli altri ingressi",info("margine","il margine"),": ",el("strong",{className:"num",textContent:exact(Math.max(0,rest < .05 ? 0 : rest))}));
     if (!e.amount && rest < .05 && capital() && !over) line.replaceChildren("Il margine è esaurito: per usare questo ingresso aggiungi soldi al capitale o riduci gli altri.");
     if (over && !told) { told = true; line.hidden = true; box.querySelector(".alerts").prepend(el("div",{className:"warn hard"},"Attenzione: il margine è esaurito. Devi inserire nel tuo conto almeno altri " + exact(short) + ", oppure ridurre gli ingressi.",marginBox({t:"",label:"Aggiungi " + exact(short) + " al capitale",fund:short}))); }
     const ex = box.querySelector(".extra"); ex.hidden = !(e.type !== "spot" && e.extra); if (!ex.hidden) { const b = el("button",{type:"button",className:"link",textContent:"Togli"}); b.onclick = () => change(() => e.extra = 0,"Margine tolto: i soldi tornano nel capitale."); ex.replaceChildren("Margine aggiunto: ",el("strong",{className:"num",textContent:exact(e.extra)}),", preso dal tuo capitale. ",b); }
@@ -265,7 +281,7 @@ function refresh() { // aggiorna i risultati senza ridisegnare i campi in cui si
   if (Sh.n) list.push("Short con la leva: muovi " + exact(Sh.expo) + " al ribasso con " + exact(Sh.risk) + " di margine. Se Bitcoin sale e la posizione viene chiusa perdi " + exact(Sh.risk) + share(Sh.risk));
   if (C && (L.risk > C*.25 || Sh.risk > C*.25)) list.push("È un piano ad alto rischio: più di un quarto del capitale può sparire con un solo movimento " + (L.risk > C*.25 && Sh.risk > C*.25 ? "in un senso o nell’altro" : L.risk > C*.25 ? "in discesa" : "in salita") + ". Sei sicuro di volerlo tenere così?");
   $("total").replaceChildren(el("p",{className:"num",textContent:C ? "Impegnati " + exact(U) + " su " + exact(C) + (C-U > .05 ? ", restano " + exact(round(C-U)) : "") : "Nessun importo: prima scrivi il tuo capitale"}), list.length ? el("ul",{},...list.map(t => el("li",{textContent:t})))   : "", C && n === 0 && !lev.length && U <= C+.01 ? el("p",{className:"soft",textContent:"Nessun avviso. Il prezzo può comunque scendere sotto il tuo ultimo ingresso."}) : C ? "" : el("p",{className:"soft",textContent:!C ? "Gli importi si dividono da soli fra gli ingressi." : n ? "Guarda gli avvisi sui singoli ingressi." : "Nessun avviso. Il prezzo può comunque scendere sotto il tuo ultimo ingresso."}));
-  renderSum(); drawSea(); renderValue();
+  renderSum(); renderCloses(); drawSea(); renderValue();
 }
 /* Margine minimo perché la liquidazione (la più prudente tra Hyperliquid e Bybit) arrivi al prezzo voluto o più lontano. Arrotondato per eccesso a 10 $. */
 function marginFor(p, target) {
@@ -289,12 +305,12 @@ function costBox(all) {
   const rows = [el("div",{},el("dt",{textContent:"Commissioni, apertura e chiusura"}),el("dd",{className:"num",textContent:signed(-round(fees),exact)}))];
   if (lev.length) { const live = LIVE.fund ?? (R.funding?.now ?? null), sc = [["Se resta come adesso",live],R.funding?.avg != null ? ["Come la media dell’ultimo anno",R.funding.avg] : ["Al valore normale di Hyperliquid",HOURLY_BASE],["Come nel mese peggiore dell’ultimo anno",R.funding?.worst ?? null]];
     for (const [name,r] of sc) if (r != null) { const c = -net*r*h; rows.push(el("div",{},el("dt",{},name,el("small",{textContent:" " + it(100*r,5) + "% all’ora"})),el("dd",{className:"num",textContent:signed(round(c),exact)}))); } }
-  return el("div",{className:"costs"},el("h3",{textContent:"Costi stimati"}),el("dl",{},...rows),el("small",{textContent:(lev.length ? "Funding per sei mesi con tutte le posizioni in leva aperte. Il segno è per te: − paghi, + ricevi. Quando il funding è positivo, chi è long paga chi è short. Nessuno può prevederlo: per questo ci sono più scenari. " : "") + "Commissioni base di Hyperliquid: ordine limite in apertura, a mercato in chiusura. Già tolte dal valore del portafoglio."}));
+  return el("div",{className:"costs"},el("h3",{},"Costi stimati",info("commissioni","una commissione"),info("funding","il funding")),el("dl",{},...rows),el("small",{textContent:(lev.length ? "Funding per sei mesi con tutte le posizioni in leva aperte. Il segno è per te: − paghi, + ricevi. Quando il funding è positivo, chi è long paga chi è short. Nessuno può prevederlo: per questo ci sono più scenari. " : "") + "Commissioni base di Hyperliquid: ordine limite in apertura, a mercato in chiusura. Già tolte dal valore del portafoglio."}));
 }
 function renderSum() { // prezzo medio e liquidazione: ordini entrati, e piano completo
   const done = S.entries.filter(e => e.filled && e.amount), all = S.entries.filter(e => e.amount), col = l => { const ps = positions(l), sh = positions(l,-1); return {p:ps[0],more:ps.length > 1 ? ps[1] : null,spot:spotAvg(l),sh:sh[0]}; }, a = col(done), b = col(all), t = $("sum");
-  t.hidden = !all.length; lowerTo(); if (t.hidden) return; const n = v => v ? usd(Math.round(v)) : "–", row = (name,x,y,cls="") => el("tr",{className:cls},el("th",{scope:"row",textContent:name}),el("td",{className:"num",textContent:x}),el("td",{className:"num",textContent:y})), rows = [], C = capital(), inside = l => round(l.reduce((s,e) => s+paid(e),0)), moves = l => round(l.reduce((s,e) => s+notional(e),0)), left = l => { const r = round(C-inside(l)); return !C ? "–" : r < -.05 ? signed(r,exact) : exact(r < .05 ? 0 : r); };
-  rows.push(row("Soldi dentro",exact(inside(done)),exact(inside(all)),"key"),row("Capitale residuo",left(done),left(all),"key")); if (b.p || b.sh) rows.push(row("Valore con leva",exact(moves(done)),exact(moves(all))));
+  t.hidden = !all.length; lowerTo(); if (t.hidden) return; const n = v => v ? usd(Math.round(v)) : "–", row = (name,x,y,cls="") => el("tr",{className:cls},el("th",{scope:"row"},name,/^(Medio|Prezzo medio)/.test(name) ? info("medio","il prezzo medio") : /^Liquidazione/.test(name) ? info("liquidazione","la liquidazione") : name === "Valore con leva" ? info("leva","la leva") : ""),el("td",{className:"num",textContent:x}),el("td",{className:"num",textContent:y})), rows = [], CL = S.closes.length ? closed() : {realized:0,released:0}, C = capital()+CL.realized, inside = l => round(l.reduce((s,e) => s+paid(e),0)-(l.some(e => e.filled) ? CL.released : 0)), moves = l => round(l.reduce((s,e) => s+notional(e),0)), left = l => { const r = round(C-inside(l)); return !C ? "–" : r < -.05 ? signed(r,exact) : exact(r < .05 ? 0 : r); };
+  if (S.closes.some(c => c.done)) rows.push(row("Già incassato",signed(round(CL.realized),exact),"",CL.realized < 0 ? "bad" : "good")); rows.push(row("Soldi dentro",exact(inside(done)),exact(inside(all)),"key"),row("Capitale residuo",left(done),left(all),"key")); if (b.p || b.sh) rows.push(row("Valore con leva",exact(moves(done)),exact(moves(all))));
   if (b.p) rows.push(row(b.spot ? "Medio, leva" : "Prezzo medio",n(a.p?.avg),n(b.p.avg)),row("Liquidazione",a.p && !a.p.liq ? "Nessuna" : n(a.p?.liq),b.p.liq ? n(b.p.liq) : "Nessuna","bad"));
   if (b.spot) rows.push(row(b.p ? "Medio, spot" : "Prezzo medio",n(a.spot),n(b.spot)));
   if (b.sh) rows.push(row("Medio, short",n(a.sh?.avg),n(b.sh.avg)),row("Liquidazione short",a.sh && !a.sh.liq ? "Nessuna" : n(a.sh?.liq),b.sh.liq ? n(b.sh.liq) : "Nessuna","bad"));   if (done.length) { const g = round(portfolio(price,"filled").value-C); const sg = v => signed(round(v),exact), cls = g < 0 ? "bad" : g > 0 ? "good" : "", pc = inside(done) ? " (" + (g >= 0 ? "+" : "−") + pct(100*g/inside(done)) + ")" : "";
@@ -311,6 +327,34 @@ function renderValue() {
   const lost = r.dead.length ? "La posizione in leva verrebbe chiusa prima, a " + r.dead.map(usd).join(" e poi a ") + "." : "";
   $("detail").textContent = S.scope === "filled" ? (r.n ? "Conta " + (r.n === 1 ? "l’ordine entrato" : "i " + r.n + " ordini entrati") + " e i soldi ancora fermi. " + lost : "Nessun ingresso spuntato: anche se Bitcoin sale, il guadagno è zero.") : (r.ceil && r.floor < Infinity ? "Immagina che Bitcoin salga fino a " + usd(r.ceil) + " e scenda fino a " + usd(r.floor) + ", così entrano tutti gli ordini, e poi arrivi a " + usd(T) + ". " : r.ceil ? "Immagina che Bitcoin salga fino a " + usd(r.ceil) + ", faccia entrare tutti gli short e poi arrivi a " + usd(T) + ". " : "Immagina che Bitcoin scenda fino a " + usd(r.floor) + ", faccia entrare tutti gli ordini e poi arrivi a " + usd(T) + ". ") + lost;
   if (S.scope === "all" && T > r.floor && !r.n) $("detail").textContent = ""; drawValue();
+}
+/* ---------- chiusure: posizione chiusa tutta o in parte, oppure ordine reduce-only in attesa ---------- */
+const CL_NAME = {lev:"Long", short:"Short", spot:"Spot"};
+function renderCloses() {
+  const box = $("closes"), have = ["lev","short","spot"].filter(w => S.entries.some(e => e.filled && e.amount > 0 && (w === "lev" ? e.type === "lev" : e.type === w)));
+  box.hidden = !have.length && !S.closes.length; if (box.hidden) return;
+  const sel = $("cl-what"), keep = sel.value; sel.replaceChildren(...have.map(w => el("option",{value:w,textContent:CL_NAME[w]}))); if (have.includes(keep)) sel.value = keep;
+  const reduce = box.querySelector('input[name="cl-how"]:checked')?.value === "reduce"; $("cl-pct-l").hidden = $("cl-part").value !== "p"; $("cl-date-l").hidden = reduce;
+  $("cl-price-t").textContent = reduce ? "Prezzo dell’ordine, $" : "Chiusa a, $"; if (!$("cl-date").value) $("cl-date").value = today(); $("cl-add").disabled = !have.length;
+  if (!have.length) $("cl-msg").textContent = "Segna come entrato almeno un ordine (cerchio verde nel grafico) per poter registrare una chiusura.";
+  const C = closed(), part = c => c.part === 1 ? "tutta" : pct(c.part*100);
+  $("cl-list").replaceChildren(...S.closes.map(c => { const li = el("li",{className:c.done ? "" : "wait"});
+    li.append(el("span",{textContent:`${CL_NAME[c.what]}: ${part(c)} ${c.done ? "chiusa a " + usd(c.price) + " " + il(day(c.date)) : "· ordine reduce-only a " + usd(c.price) + ", in attesa"}`}));
+    if (!c.done) { const ok = el("button",{type:"button",textContent:"È scattato"}); ok.onclick = () => { c.done = true; c.date = today(); save(); refresh(); }; li.append(ok); }
+    const x = el("button",{type:"button",textContent:"Elimina"}); x.setAttribute("aria-label","Elimina questa chiusura"); x.onclick = () => { S.closes = S.closes.filter(o => o !== c); save(); refresh(); }; li.append(x); return li; }));
+  const sum = [C.l, C.sh].filter(p => p?.closed).map(p => `${p.side === 1 ? "Long" : "Short"}: resta ${p.q ? usd(Math.round(p.q*p.avg)) + " mossi, liquidazione " + (p.liq ? usd(Math.round(p.liq)) : "nessuna") : "niente, posizione chiusa"}`);
+  if (S.closes.some(c => c.done && c.what === "spot")) sum.push(C.sp.k > 1e-9 ? `Spot: resta il ${pct(C.sp.k*100)} dei Bitcoin` : "Spot: tutto venduto");
+  if (sum.length) $("cl-list").append(el("li",{},el("span",{textContent:sum.join(" · ")})));
+}
+function addClose() {
+  const what = $("cl-what").value, how = document.querySelector('input[name="cl-how"]:checked').value, P = parse($("cl-price").value), f = $("cl-part").value === "1" ? 1 : parse($("cl-pct").value)/100, msg = $("cl-msg");
+  if (!what) return; if (!good(P)) { msg.textContent = "Scrivi il prezzo, per esempio 98.500."; $("cl-price").focus(); return; }
+  if (!(f > 0 && f <= 1)) { msg.textContent = "Scrivi una percentuale fra 1 e 100."; $("cl-pct").focus(); return; }
+  const side = what === "short" ? -1 : 1, p = what === "spot" ? null : positions(S.entries,side)[0], ref = p?.avg || price;
+  if (how === "market" && p?.liq && side*(P-p.liq) <= 0) { msg.textContent = `A ${usd(P)} questa posizione sarebbe già stata liquidata (liquidazione ${usd(Math.round(p.liq))}). Controlla il prezzo: se è stata liquidata non serve registrare una chiusura.`; return; }
+  if (how === "reduce" && what !== "spot" && side*(P-price) < 0) msg.textContent = `Attenzione: questo ordine è dal lato della perdita rispetto al prezzo attuale (${usd(Math.round(price))}). Di solito un reduce-only si mette come obiettivo di guadagno.`; else msg.textContent = "";
+  S.closes.push({id:uid(), what, part:Math.round(f*1e4)/1e4, how, price:P, date:how === "reduce" ? today() : $("cl-date").value || today(), done:how === "market"});
+  $("cl-price").value = ""; $("cl-pct").value = ""; save(); refresh(); if (!msg.textContent) msg.textContent = how === "market" ? "Chiusura registrata: i conti sopra sono aggiornati." : "Ordine registrato: nel grafico «Se Bitcoin arriva a» conta quando il prezzo ci arriva.";
 }
 function render() { renderBack(); renderDca(); renderAlarm(); renderReport(); renderCapital(); $("entries").replaceChildren(...S.entries.map(entryRow)); refresh(); drawDive(); }
 
@@ -348,6 +392,42 @@ v.addEventListener("pointerdown", ev => { dragging = "val"; v.setPointerCapture(
 for (const s of [$("sea"),v]) for (const n of ["pointerup","pointercancel"]) s.addEventListener(n, () => { if (!dragging) return; dragging = null; save(); refresh(); });
 v.addEventListener("keydown", ev => { const k = {ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[ev.key]; if (!k) return; ev.preventDefault(); S.target = Math.max(1000,S.target+k*1000); save(); renderValue(); });
 
+/* ---------- parole nuove: una "i" accanto spiega in italiano semplice ---------- */
+const GLOSS = {
+  tipo:"Spot: compri Bitcoin veri con i tuoi soldi. Leva ↑: scommetti al rialzo con soldi prestati dall’exchange. Short ↓: scommetti al ribasso. Con leva e short c’è un prezzo di liquidazione.",
+  spot:"Compri Bitcoin veri con i tuoi soldi. Se il prezzo scende perdi in proporzione, ma nessuno ti chiude la posizione.",
+  leva:"Con la leva l’exchange ti presta soldi: con 100 $ e leva 10 muovi 1.000 $. Guadagni e perdite sono 10 volte più grandi.",
+  long:"Scommessa al rialzo: guadagni se il prezzo sale.",
+  short:"Scommessa al ribasso: guadagni se il prezzo scende. Perdi se sale.",
+  liquidazione:"Il prezzo a cui l’exchange chiude da solo la tua posizione in leva perché i soldi che hai messo non bastano più a coprire la perdita. Perdi il margine di quella posizione.",
+  margine:"I soldi tuoi che metti in una posizione con la leva. In margine isolato puoi perdere al massimo questi.",
+  isolato:"Margine isolato: ogni posizione usa solo i soldi che ci hai messo. Se viene liquidata, il resto del conto non si tocca.",
+  medio:"Il prezzo medio a cui sei entrato, pesato sugli importi. Più ingressi sulla stessa direzione diventano una sola posizione con questo prezzo.",
+  stop:"Stop loss: un ordine che chiude la posizione se il prezzo va contro di te fino a quel livello. Limita la perdita.",
+  take:"Take profit: un ordine che chiude la posizione quando il prezzo arriva al tuo obiettivo. Incassa il guadagno.",
+  reduce:"Reduce-only (solo riduzione): un ordine che può solo ridurre o chiudere una posizione che hai già. Non può mai aprirne una nuova o ingrandirla, anche se lo sbagli.",
+  limite:"Ordine limite: compri o vendi solo al prezzo che scegli tu, o meglio. Se il prezzo non ci arriva, l’ordine resta in attesa.",
+  mercato:"Ordine a mercato: compri o vendi subito al prezzo di quel momento.",
+  funding:"Quanto si pagano a vicenda, ogni ora, chi scommette al rialzo e chi al ribasso con la leva. Positivo: paga chi è long. Molto alto vuol dire euforia.",
+  commissioni:"Il costo che l’exchange trattiene a ogni acquisto e vendita.",
+  premium:"Coinbase premium: differenza fra il prezzo su Coinbase, molto usato in America da fondi e grandi investitori, e su Binance. Positivo: gli americani comprano di più.",
+  volatilita:"Volatilità attesa: di quanto il mercato si aspetta che Bitcoin si muova. Più è alta, più movimenti grandi ci si aspetta, in un senso o nell’altro.",
+  oi:"Posizioni aperte (open interest): il totale delle scommesse con la leva ancora aperte. Molte posizioni vuol dire più rischio di chiusure forzate a catena.",
+  realized:"Prezzo medio pagato dal mercato (realized price): la media dei prezzi a cui tutti i Bitcoin si sono mossi l’ultima volta. È come il prezzo medio di carico di tutto il mercato.",
+  mvrv:"Prezzo diviso la media pagata dal mercato (MVRV). Sotto 1 il mercato nel suo insieme è in perdita.",
+  exchange:"Gli exchange sono i siti dove si comprano e vendono criptovalute, come Binance, Coinbase o Hyperliquid.",
+  etf:"Fondi quotati in Borsa che comprano Bitcoin per i loro clienti. Se comprano, aumenta la domanda.",
+  paura:"Indice da 0 a 100 che misura l’umore del mercato: vicino a 0 paura, vicino a 100 avidità.",
+  stablecoin:"Criptovalute che valgono sempre 1 dollaro, come USDT o USDC. Sono soldi pronti per comprare.",
+  dca:"DCA o PAC: compri la stessa cifra a intervalli regolari, qualunque sia il prezzo. Così il prezzo medio si spalma nel tempo.",
+  onchain:"Dati presi direttamente dalla blockchain di Bitcoin: chi tiene le monete, a che prezzo le ha mosse, quante vanno sugli exchange."
+};
+const info = (k, what) => { const b = el("button",{type:"button",className:"info",textContent:"i"}); b.dataset.k = k; b.setAttribute("aria-label","Cos’è " + (what ?? k) + "?"); b.setAttribute("aria-expanded","false"); return b; };
+document.addEventListener("click", ev => { const b = ev.target.closest?.(".info"); document.querySelectorAll(".tip").forEach(t => { if (t.previousSibling !== b) { t.previousSibling?.setAttribute?.("aria-expanded","false"); t.remove(); } });
+  if (!b) return; ev.preventDefault(); ev.stopPropagation(); if (b.nextSibling?.classList?.contains("tip")) { b.nextSibling.remove(); b.setAttribute("aria-expanded","false"); return; }
+  b.after(el("span",{className:"tip",role:"note",textContent:GLOSS[b.dataset.k]})); b.setAttribute("aria-expanded","true"); }, true);
+const TERMS = [[/^Prezzo medio del mercato|media pagata dal mercato/i,"realized"],[/diviso media/i,"mvrv"],[/^Funding/i,"funding"],[/premium/i,"premium"],[/Volatilit/i,"volatilita"],[/Posizioni aperte/i,"oi"],[/sugli exchange/i,"exchange"],[/paura e avidit/i,"paura"],[/Stablecoin/i,"stablecoin"],[/^Ultime 3 sedute|sedute prima/i,"etf"]];
+const termOf = name => TERMS.find(([r]) => r.test(name))?.[1];
 /* ---------- storico: prova sul passato e acquisto periodico ---------- */
 let HIST = null;
 async function loadHistory() { if (!HIST) { const r = await fetch("history.json",{cache:"no-store"}); if (!r.ok) throw 0; HIST = (await r.json()).p; } return HIST; }
@@ -450,7 +530,7 @@ function renderLive() { // una sezione in cima al report, solo con i dati che so
   if (LIVE.dvol) { const day = LIVE.dvol/Math.sqrt(365); rows.push(["Volatilità attesa",it2(LIVE.dvol,0),"Deribit. Il mercato si aspetta movimenti di circa il " + it2(day,1) + "% al giorno. Con la leva, tieni la liquidazione ben più lontana.","neutral"]); }
   $("live").hidden = !rows.length; if (!rows.length) return;
   const map = el("p",{className:"map"},"Mappa delle liquidazioni del mercato, gratis ma solo da guardare: ",el("a",{href:"https://coinmarketcap.com/charts/liquidation-heatmap/",target:"_blank",rel:"noopener",textContent:"CoinMarketCap"})," o ",el("a",{href:"https://www.coinglass.com/pro/futures/LiquidationHeatMap",target:"_blank",rel:"noopener",textContent:"CoinGlass"}),". Le zone più chiare sono dove si chiuderebbero tante posizioni: il prezzo spesso ci passa.");
-  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Aggiornato alle " + (LIVE.at ?? new Date()).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + ", ora italiana. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l]) => el("div",{},el("dt",{textContent:a}),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c})))),map);
+  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Aggiornato alle " + (LIVE.at ?? new Date()).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + ", ora italiana. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c})))),map);
 }
 /* ---------- versione nuova della pagina: avviso con un pulsante, i dati restano ---------- */
 const VERSION = document.querySelector('meta[name="app-version"]')?.content ?? "";
@@ -491,9 +571,10 @@ $("import").onchange = async ev => { const f = ev.target.files[0]; ev.target.val
   $("dca-every").onchange = () => { S.dca.every = $("dca-every").value; save(); renderDca(); }; $("dca-from").onchange = () => { if ($("dca-from").value) { S.dca.from = $("dca-from").value; save(); renderDca(); } };
   $("eur").onchange = () => { S.eur = $("eur").checked; save(); render(); renderFx(); if (S.eur) livePrice(); };
   try { if (!localStorage.getItem("simulatore-bitcoin-ok")) { $("intro").showModal(); $("intro").addEventListener("close", () => { try { localStorage.setItem("simulatore-bitcoin-ok","1"); } catch {} }, {once:true}); } } catch {}
+  $("cl-add").onclick = addClose; $("closes").addEventListener("change", ev => { if (ev.target.id !== "cl-price" && ev.target.id !== "cl-pct") renderCloses(); });
   const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); checkVersion(); } }); checkVersion(); setInterval(() => { if (!document.hidden) checkVersion(); }, 300000); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
   livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
 })();
 /* per le prove automatiche (tests/test_audit.py): solo lettura e calcolo, nessun dato esce dalla pagina */
-window.__sim = {positions, backtest, dca, BYBIT, refresh, get S() { return S; }, setHist: h => { HIST = h; }, setPrice: p => { price = p; }};
+window.__sim = {closed, addClose, positions, backtest, dca, BYBIT, refresh, get S() { return S; }, setHist: h => { HIST = h; }, setPrice: p => { price = p; }};
 }
