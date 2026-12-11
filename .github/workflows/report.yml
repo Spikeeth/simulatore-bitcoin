@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "7 * * * *"   # ogni ora: lo script decide se è il momento (7:00 italiane, eventi, movimenti forti)
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["scripts/forza.txt"]   # cambiare questo file fa partire subito un report
 permissions:
   contents: write
 concurrency:
@@ -19,7 +22,7 @@ jobs:
         env:
           TELEGRAM_CANALE_TOKEN: ${{ secrets.TELEGRAM_CANALE_TOKEN }}
           TELEGRAM_CANALE: ${{ secrets.TELEGRAM_CANALE }}
-        run: python scripts/genera_report.py ${{ github.event_name == 'workflow_dispatch' && '--forza' || '' }}
+        run: python scripts/genera_report.py ${{ github.event_name != 'schedule' && '--forza' || '' }}
       - name: Salva se è cambiato
         run: |
           git config user.name "report-bot"
