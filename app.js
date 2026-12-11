@@ -229,8 +229,12 @@ function entryRow(e) {
   const c = el("input",{type:"checkbox",checked:Boolean(e.filled)}), d = el("input",{type:"date",value:e.filled ?? "",max:today(),hidden:!e.filled}); d.setAttribute("aria-label","Data di esecuzione"); c.onchange = () => enter(e.id,c.checked); d.onchange = () => { if (d.value) change(() => live().filled = d.value); };
   box.querySelector(".fill").append(el("label",{},c,"Sono entrato"),d);
   type.onchange = () => change(() => { live().type = type.value; live().extra = 0; }); lev.onchange = () => change(() => { live().lev = Number(lev.value); live().extra = 0; });
-  const typed = (input,set) => { input.oninput = () => { const n = parse(input.value), bad = !good(n); input.setAttribute("aria-invalid",bad); if (bad) return; set(live(),n); split(); save(); refresh(); }; input.onblur = () => { const n = parse(input.value); if (good(n)) input.value = plain(n); }; };
-  typed(amount,(x,n) => { x.amount = round(n); x.auto = false; }); typed(at,(x,n) => { x.price = n; });
+  /* Un campo vuoto o sbagliato non cambia i calcoli: sotto si vede quale cifra resta in uso. L’importo si può azzerare, il prezzo no. */
+  const typed = (input,set,get,zero) => { const keep = el("small",{className:"keep",hidden:true}); input.after(keep);
+    const read = () => { const t = input.value.trim(), n = zero && (t === "" || parse(t) === 0) ? 0 : parse(t); return zero && n === 0 ? 0 : good(n) ? n : null; };
+    input.oninput = () => { const n = read(), bad = n === null; input.setAttribute("aria-invalid",bad); keep.hidden = !bad; if (bad) { keep.textContent = "Nei calcoli resta " + (get(live()) ? exact(get(live())) : "0 $"); return; } set(live(),n); split(); save(); refresh(); };
+    input.onblur = () => { const n = read(); input.value = n === null ? plain(get(live())) : n === 0 && zero ? "0" : plain(n); input.setAttribute("aria-invalid",false); keep.hidden = true; }; };
+  typed(amount,(x,n) => { x.amount = round(n); x.auto = false; },x => x.amount,true); typed(at,(x,n) => { x.price = n; },x => x.price,false);
   const sl = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.sl),placeholder:"nessuno"}), tp = el("input",{inputMode:"decimal",autocomplete:"off",value:plain(e.tp),placeholder:"nessuno"}), dt = box.querySelector(".sltp");
   const opt = (input,k) => { input.oninput = () => { const t = input.value.trim(), n = parse(t), bad = t !== "" && !good(n); input.setAttribute("aria-invalid",bad); if (bad) return; live()[k] = t === "" ? null : n; live().auto = false; save(); refresh(); }; input.onblur = () => { const n = parse(input.value); if (good(n)) input.value = plain(n); }; };
   opt(sl,"sl"); opt(tp,"tp"); dt.open = Boolean(e.sl || e.tp);
@@ -246,7 +250,7 @@ function refresh() { // aggiorna i risultati senza ridisegnare i campi in cui si
     const tag = box.querySelector(".tag"), same = e.from && lvl && e.type === "spot"; tag.textContent = e.filled ? "Entrato" : same ? "Proposto dal report" : e.from ? "Modificato da te" : "Aggiunto da te"; tag.classList.toggle("mine",!same && !e.filled); tag.classList.toggle("in",Boolean(e.filled)); box.querySelector(".fill").hidden = !e.amount && !e.filled; box.querySelector(".liq-l").textContent = step?.n > 1 ? "Liquidazione unita" : "Liquidazione"; { const al = box.querySelector(".alone"), solo = e.type !== "spot" && e.amount ? liqOf(e.amount*e.lev/e.price, e.amount*e.lev, paid(e), sideOf(e)) : 0; al.hidden = !(step?.n > 1 && solo); if (!al.hidden) al.textContent = "Da solo sarebbe " + usd(solo) + ". Qui è unita agli altri ingressi " + (sideOf(e) === 1 ? "in leva" : "short") + " già entrati o più vicini al prezzo: sull’exchange diventano una sola posizione, con un prezzo medio."; }
     const sd = sideOf(e), to = e.price*(1-sd*.2), d20 = box.querySelector(".drop"), gone = L && sd*(L-to) >= 0; d20.hidden = !e.amount; d20.textContent = "Se dopo l’ingresso Bitcoin " + (sd === 1 ? "scende a " + usd(Math.round(to)) + " (−20%), " : "sale a " + usd(Math.round(to)) + " (+20%), ") + (gone ? "perdi tutti i " + exact(step.margin) + (step.n > 1 ? " della posizione." : ".") : "qui perdi " + exact(round(notional(e)*.2)) + ".");
     const out = box.querySelector("output"); out.className = "num" + (L ? " down" : ""); out.textContent = e.type === "spot" ? "Nessuna" : !e.amount ? "Scrivi l’importo" : L ? usd(L) + ", " + (sideOf(e) === 1 ? "−" : "+") + pct(100*sideOf(e)*(1-L/(e.filled ? step.basis/step.q : e.price))) : "Nessuna";
-    const h = box.querySelector(".hist"); h.hidden = !lvl; const up = lvl?.after.filter(n => n > 0).length; h.textContent = (lvl ? (lvl.after.length === 1 ? "È successo una volta sola" : "Successo in " + lvl.after.length + " ribassi") + ". Sei mesi dopo: " + lvl.after.map(n => (n > 0 ? "+" : "−") + Math.abs(n) + "%").join(", ") + ". " + (lvl.low ? "Prima di risalire è sceso fino a un altro " + Math.abs(lvl.low) + "%." : "") : "");
+    const h = box.querySelector(".hist"); h.hidden = !lvl; const up = lvl?.after.filter(n => n > 0).length; h.textContent = (lvl ? (lvl.after.length === 1 ? "Livello raggiunto in un solo ribasso storico. Sei mesi dopo il rendimento era " + (lvl.after[0] > 0 ? "positivo" : "negativo") : "Livello raggiunto in " + lvl.after.length + " ribassi storici. Sei mesi dopo, il rendimento era positivo in " + up + " casi su " + lvl.after.length) + ": " + lvl.after.map(n => (n > 0 ? "+" : "−") + Math.abs(n) + "%").join(", ") + ". " + (lvl.low ? "Prima di risalire è sceso fino a un altro " + Math.abs(lvl.low) + "%." : "") : "");
     box.querySelector(".alerts").replaceChildren(...warnings(e).map(w => el("div",{className:"warn" + (w.hard ? " hard" : "")},w.t,w.acts ? el("div",{},...w.acts.map(a => { const b = el("button",{type:"button",className:"link",textContent:a.label}); b.onclick = () => change(a.do,"Fatto: " + a.label.toLowerCase() + "."); return b; })) : null, w.margin ? marginBox(w.margin) : null)));
     rest = round(rest-paid(e)); const line = box.querySelector(".rest"), over = capital() && rest < -.05; line.hidden = !capital(); line.replaceChildren("Margine residuo per gli altri ingressi: ",el("strong",{className:"num",textContent:exact(Math.max(0,rest < .05 ? 0 : rest))}));
     if (!e.amount && rest < .05 && capital() && !over) line.replaceChildren("Il margine è esaurito: per usare questo ingresso aggiungi soldi al capitale o riduci gli altri.");
@@ -254,19 +258,27 @@ function refresh() { // aggiorna i risultati senza ridisegnare i campi in cui si
     const ex = box.querySelector(".extra"); ex.hidden = !(e.type !== "spot" && e.extra); if (!ex.hidden) { const b = el("button",{type:"button",className:"link",textContent:"Togli"}); b.onclick = () => change(() => e.extra = 0,"Margine tolto: i soldi tornano nel capitale."); ex.replaceChildren("Margine aggiunto: ",el("strong",{className:"num",textContent:exact(e.extra)}),", preso dal tuo capitale. ",b); }
   }
   const C = capital(), U = used(), left = round(C-U); if (C) $("capital-note").replaceChildren(left >= 0 ? "Ancora liberi: " : "Ti mancano: ",el("strong",{className:"num",textContent:exact(Math.abs(left) < .05 ? 0 : Math.abs(left))}));
-  const lev = S.entries.filter(e => e.type === "lev" && e.amount), moved = S.entries.reduce((s,e) => s+(e.type === "lev" ? e.amount*e.lev : e.amount),0), list = [], atRisk = round(lev.reduce((s,e) => s+paid(e),0)), n = S.entries.reduce((s,e) => s+warnings(e).length,0);
+  const lev = S.entries.filter(e => e.type !== "spot" && e.amount), side = t => { const l = S.entries.filter(e => e.type === t && e.amount); return {n:l.length, expo:round(l.reduce((s,e) => s+notional(e),0)), risk:round(l.reduce((s,e) => s+paid(e),0))}; }, L = side("lev"), Sh = side("short"), list = [], n = S.entries.reduce((s,e) => s+warnings(e).length,0);
   if (U > C+.01 && U) list.push(C ? "Gli ingressi valgono " + exact(U) + ", ma hai " + exact(C) + ": ti mancano " + exact(round(U-C)) + "." : "Scrivi prima il tuo capitale qui sopra.");
-  if (lev.length) list.push("Con la leva muovi " + usd(moved) + " avendone " + usd(C) + ". Se la posizione in leva viene chiusa perdi " + exact(atRisk) + (C ? ", " + un(100*atRisk/C) + " del capitale." : "."));
-  if (C && atRisk > C*.25) list.push("È un piano ad alto rischio: più di un quarto del capitale può sparire con una sola discesa. Sei sicuro di volerlo tenere così?");
+  const share = x => C ? ", " + un(100*x/C) + " del capitale." : ".";
+  if (L.n) list.push("Long con la leva: muovi " + exact(L.expo) + " al rialzo con " + exact(L.risk) + " di margine. Se Bitcoin scende e la posizione viene chiusa perdi " + exact(L.risk) + share(L.risk));
+  if (Sh.n) list.push("Short con la leva: muovi " + exact(Sh.expo) + " al ribasso con " + exact(Sh.risk) + " di margine. Se Bitcoin sale e la posizione viene chiusa perdi " + exact(Sh.risk) + share(Sh.risk));
+  if (C && (L.risk > C*.25 || Sh.risk > C*.25)) list.push("È un piano ad alto rischio: più di un quarto del capitale può sparire con un solo movimento " + (L.risk > C*.25 && Sh.risk > C*.25 ? "in un senso o nell’altro" : L.risk > C*.25 ? "in discesa" : "in salita") + ". Sei sicuro di volerlo tenere così?");
   $("total").replaceChildren(el("p",{className:"num",textContent:C ? "Impegnati " + exact(U) + " su " + exact(C) + (C-U > .05 ? ", restano " + exact(round(C-U)) : "") : "Nessun importo: prima scrivi il tuo capitale"}), list.length ? el("ul",{},...list.map(t => el("li",{textContent:t})))   : "", C && n === 0 && !lev.length && U <= C+.01 ? el("p",{className:"soft",textContent:"Nessun avviso. Il prezzo può comunque scendere sotto il tuo ultimo ingresso."}) : C ? "" : el("p",{className:"soft",textContent:!C ? "Gli importi si dividono da soli fra gli ingressi." : n ? "Guarda gli avvisi sui singoli ingressi." : "Nessun avviso. Il prezzo può comunque scendere sotto il tuo ultimo ingresso."}));
   renderSum(); drawSea(); renderValue();
+}
+/* Margine minimo perché la liquidazione (la più prudente tra Hyperliquid e Bybit) arrivi al prezzo voluto o più lontano. Arrotondato per eccesso a 10 $. */
+function marginFor(p, target) {
+  const ok = m => { const l = liqOf(p.q, p.basis, p.margin+m, p.side); return !l || (p.side === 1 ? l <= target : l >= target); };
+  let lo = 0, hi = p.basis; if (!ok(hi)) return Infinity; for (let i = 0; i < 60; i++) { const mid = (lo+hi)/2; ok(mid) ? hi = mid : lo = mid; }
+  let m = Math.ceil(hi/10)*10; while (!ok(m)) m += 10; return m;
 }
 function lowerTo() { // quanto margine serve per portare la liquidazione al prezzo scritto
   const done = S.entries.filter(e => e.filled && e.amount), p = positions(done.length ? done : S.entries.filter(e => e.amount))[0], out = $("low-out"), n = parse($("low").value);
   $("lower").hidden = !p?.liq; if (!p?.liq) return; $("low-for").textContent = done.length ? "Calcolato sulla posizione degli ordini entrati." : "Calcolato su tutti gli ingressi in leva, come se fossero entrati.";
   if ($("low").value.trim() === "") { out.textContent = "Oggi è a " + usd(p.liq) + "."; return; } if (!good(n)) { out.textContent = "Scrivi un prezzo, per esempio " + plain(Math.round(p.liq*.9/100)*100); return; }
   if (n >= p.liq) { out.textContent = "Ci sei: la liquidazione è a " + usd(p.liq) + ", sotto " + usd(n) + "."; return; }
-  const [low,rate,ded] = [...TIERS].reverse().find(t => p.q*n >= t[0]) ?? TIERS[0], need = Math.ceil((p.basis-ded-n*p.q*(1-rate)-p.margin)/10)*10, free = round(capital()-used());
+  const need = marginFor(p, n), free = round(capital()-used());
   out.replaceChildren("Aggiungi ",el("mark",{className:"num",textContent:exact(need)})," di margine. " + (need > free ? "Nel capitale ti mancano " + exact(round(need-Math.max(0,free))) + "." : "Ti resterebbero liberi " + exact(round(free-need)) + "."));
   const miss = round(need-Math.max(0,free)); out.append(marginBox(miss > .05 ? {t:"",label:"Aggiungi " + exact(miss) + " al capitale",fund:miss} : {t:"",x:need,room:Math.max(0,free),e:p.es.at(-1)}));
 }
@@ -344,22 +356,31 @@ function line(svg, pts, base) { // linea semplice del valore nel tempo
   const W = svg.clientWidth || 600, H = svg.clientHeight || 160, vs = pts.map(p => p[1]), lo = Math.min(...vs,base), hi = Math.max(...vs,base), x = i => 4+(W-8)*i/Math.max(1,pts.length-1), y = v => H-18-(H-30)*(v-lo)/Math.max(1,hi-lo);
   svg.innerHTML = `<path d="M4 ${y(base)}H${W-4}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 5"/><path d="${pts.map((p,i) => (i ? "L" : "M")+x(i).toFixed(1)+" "+y(p[1]).toFixed(1)).join("")}" fill="none" stroke="#f7931a" stroke-width="3"/><text x="4" y="${H-2}">${svgText(day(pts[0][0]))}</text><text x="${W-4}" y="${H-2}" text-anchor="end">${svgText(day(pts.at(-1)[0]))}</text>`;
 }
-function backtest(start, months) { // gli ingressi diventano distanze in percentuale dal prezzo di partenza
+/* Prova sul passato. Fra una chiusura giornaliera e la successiva si assume che il prezzo vada in linea retta:
+   ordini, stop, take profit e liquidazioni scattano nell’ordine in cui il prezzo li incontra, uno alla volta. */
+function backtest(start, months) {
   const C = capital(), list = S.entries.filter(e => e.amount > 0), from = HIST.findIndex(p => p[0] >= start); if (from < 0 || !list.length) return null;
   const end = new Date(Date.parse(HIST[from][0])+months*30.44*864e5).toISOString().slice(0,10), days = HIST.slice(from).filter(p => p[0] <= end), p0 = days[0][1], k = p0/price;
   const st = list.map(e => ({e, s:sideOf(e), at:e.price*k, sl:e.sl ? e.sl*k : null, tp:e.tp ? e.tp*k : null, in:null, out:null, pnl:0}));
   const pos = {1:null,"-1":null}, events = [], curve = []; let fees = 0, realized = 0;
   const posOf = s => pos[s] ??= {q:0,basis:0,margin:0,liq:0,open:[]}, relq = (p,s) => { p.liq = p.q ? liqOf(p.q,p.basis,p.margin,s) : 0; };
+  const fill = (x, d, at) => { x.in = d; x.fill = at; fees += feeOf(x.e); events.push(day(d) + ": entra l’ordine a " + usd(Math.round(at)));
+    if (x.e.type !== "spot") { const p = posOf(x.s), q = x.e.amount*x.e.lev/at; x.q = q; p.q += q; p.basis += q*at; p.margin += paid(x.e); p.open.push(x); relq(p,x.s); } };
+  const close = (x, d, at, why) => { const p = x.e.type === "spot" ? null : pos[x.s]; x.out = d;
+    if (!p) x.pnl = x.e.amount*(at/x.fill-1); else { x.pnl = Math.max(-paid(x.e), x.s*x.q*(at-x.fill)); p.q -= x.q; p.basis -= x.q*x.fill; p.margin -= paid(x.e); p.open = p.open.filter(o => o !== x); relq(p,x.s); }
+    realized += x.pnl; events.push(day(d) + ": " + why + " a " + usd(Math.round(at))); };
+  const liquidate = (s, d) => { const p = pos[s]; for (const x of p.open) { x.out = d; x.pnl = -paid(x.e); realized += x.pnl; } events.push(day(d) + ": " + (s === 1 ? "posizione in leva" : "posizione short") + " liquidata a " + usd(Math.round(p.liq))); pos[s] = null; };
+  for (const x of st) if (x.s === 1 ? x.at >= p0 : x.at <= p0) fill(x, days[0][0], p0); // ordini già oltre il prezzo di partenza: entrano subito
+  let cur = p0;
   for (const [d,c] of days) {
-    for (const x of st) if (!x.in && (x.s === 1 ? c <= x.at : c >= x.at)) { x.in = d; fees += feeOf(x.e); events.push(day(d) + ": entra l’ordine a " + usd(Math.round(x.at)));
-      if (x.e.type !== "spot") { const p = posOf(x.s), q = x.e.amount*x.e.lev/x.at; x.q = q; p.q += q; p.basis += q*x.at; p.margin += paid(x.e); p.open.push(x); relq(p,x.s); } }
-    for (const x of st) if (x.in && !x.out) { const hitSl = x.sl && (x.s === 1 ? c <= x.sl : c >= x.sl), hitTp = x.tp && (x.s === 1 ? c >= x.tp : c <= x.tp), p = x.e.type === "spot" ? null : pos[x.s];
-      if (p && p.liq && (x.s === 1 ? c <= p.liq : c >= p.liq) && !(hitSl && x.s*(x.sl-p.liq) > 0)) continue; // la liquidazione arriva prima: la gestisce il blocco dopo
-      if (!hitSl && !hitTp) continue; const at = hitSl ? x.sl : x.tp; x.out = d;
-      if (!p) { x.pnl = x.e.amount*(at/x.at-1); } else { x.pnl = Math.max(-paid(x.e), x.s*x.q*(at-x.at)); p.q -= x.q; p.basis -= x.q*x.at; p.margin -= paid(x.e); p.open = p.open.filter(o => o !== x); relq(p,x.s); }
-      realized += x.pnl; events.push(day(d) + ": " + (hitSl ? "stop loss" : "take profit") + " a " + usd(Math.round(at))); }
-    for (const s of [1,-1]) { const p = pos[s]; if (p && p.open.length && p.liq && (s === 1 ? c <= p.liq : c >= p.liq)) { for (const x of p.open) { x.out = d; x.pnl = -paid(x.e); realized += x.pnl; } events.push(day(d) + ": " + (s === 1 ? "posizione in leva" : "posizione short") + " liquidata a " + usd(Math.round(p.liq))); pos[s] = null; } }
-    let v = C+realized-fees; for (const x of st) if (x.in && !x.out) v += x.e.type === "spot" ? x.e.amount*(c/x.at-1) : 0;
+    for (let guard = 0; guard < 200 && c !== cur; guard++) { // prossimo evento nella direzione del movimento
+      const down = c < cur, hit = v => v != null && (down ? v < cur && v >= c : v > cur && v <= c), ev = [];
+      for (const x of st) { if (!x.in && (x.s === 1) === down && hit(x.at)) ev.push([x.at, () => fill(x,d,x.at)]);
+        if (x.in && !x.out) { const slHit = x.s === 1 ? down : !down; if (x.sl && slHit && hit(x.sl)) ev.push([x.sl, () => close(x,d,x.sl,"stop loss")]); if (x.tp && !slHit && hit(x.tp)) ev.push([x.tp, () => close(x,d,x.tp,"take profit")]); } }
+      for (const s of [1,-1]) { const p = pos[s]; if (p && p.open.length && p.liq && (s === 1) === down && hit(p.liq)) ev.push([p.liq, () => liquidate(s,d)]); }
+      if (!ev.length) { cur = c; break; } ev.sort((a,b) => down ? b[0]-a[0] : a[0]-b[0]); cur = ev[0][0]; ev[0][1]();
+    }
+    let v = C+realized-fees; for (const x of st) if (x.in && !x.out && x.e.type === "spot") v += x.e.amount*(c/x.fill-1);
     for (const s of [1,-1]) { const p = pos[s]; if (p && p.open.length) v += Math.max(-p.margin, s*(p.q*c-p.basis)); }
     curve.push([d,v]);
   }
@@ -375,13 +396,14 @@ async function renderBack() {
   out.replaceChildren(el("p",{className:"big num"},el("span",{className:g > .005 ? "up" : g < -.005 ? "down" : "",textContent:signed(round(g))}),el("small",{textContent:"Dopo " + S.back.months + " mesi il portafoglio varrebbe " + usd(round(r.final)) + ". Nel momento peggiore " + usd(round(r.min)) + "."})),
     el("p",{textContent:Il(day(HIST.find(p => p[0] >= S.back.from)[0])) + " Bitcoin valeva " + usd(Math.round(r.p0)) + ". I tuoi ingressi sono stati messi alle stesse distanze di oggi: ogni prezzo moltiplicato per " + it(r.k,3) + ". " + (r.filled === 1 ? "Entrato 1 ordine" : "Entrati " + r.filled + " ordini") + " su " + r.n + "."}),
     r.events.length ? el("ul",{className:"ev"},...r.events.slice(0,12).map(t => el("li",{textContent:t}))) : el("p",{className:"soft",textContent:"In questo periodo nessun ordine è entrato."}),
-    el("small",{textContent:"Calcolato sui prezzi di chiusura giornalieri: durante il giorno il prezzo scende e sale di più, quindi liquidazioni e stop possono scattare prima. Commissioni incluse, funding escluso." + (gap ? " Mancano i dati dal " + day(gap[0]) + " al " + day(gap[1]) + "." : "")}));
+    el("small",{textContent:"Calcolato sui prezzi di chiusura giornalieri, supponendo che fra una chiusura e l’altra il prezzo vada in linea retta: ordini, stop e liquidazioni scattano nell’ordine in cui il prezzo li incontra. Durante il giorno il prezzo scende e sale di più, quindi nella realtà liquidazioni e stop possono scattare prima. Commissioni incluse, funding escluso." + (gap ? " Mancano i dati dal " + day(gap[0]) + " al " + day(gap[1]) + "." : "")}));
   line($("back-line"), r.curve, r.C);
 }
 function dca(amount, every, from) {
-  const pts = HIST.filter(p => p[0] >= from); if (!pts.length) return null; let next = pts[0][0], spent = 0, coins = 0, buys = 0; const curve = [];
-  for (const [d,c] of pts) { if (d >= next) { spent += amount; coins += amount*(1-FEES.spot[0])/c; buys++; const t = new Date(next+"T12:00"); every === "w" ? t.setDate(t.getDate()+7) : t.setMonth(t.getMonth()+1); next = t.toISOString().slice(0,10); } curve.push([d, coins*c-spent]); }
-  return {spent, coins, buys, avg:spent/coins, now:coins*price, lump:spent/pts[0][1]*price, first:pts[0], curve};
+  const pts = HIST.filter(p => p[0] >= from); if (!pts.length) return null; let k = 0, next = from, spent = 0, coins = 0, buys = 0; const curve = [], dates = [], [y0,m0,d0] = from.split("-").map(Number);
+  const nth = i => { if (every === "w") { const t = new Date(Date.UTC(y0,m0-1,d0+7*i)); return t.toISOString().slice(0,10); } const t = new Date(Date.UTC(y0,m0-1+i,1)), last = new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate(); t.setUTCDate(Math.min(d0,last)); return t.toISOString().slice(0,10); }; // nei mesi più corti, l’ultimo giorno del mese
+  for (const [d,c] of pts) { if (d >= next) { spent += amount; coins += amount*(1-FEES.spot[0])/c; buys++; dates.push(d); next = nth(++k); } curve.push([d, coins*c-spent]); }
+  return {spent, coins, buys, avg:spent/coins, now:coins*price, lump:spent*(1-FEES.spot[0])/pts[0][1]*price, first:pts[0], curve, dates};
 }
 async function renderDca() {
   const box = $("dca"), on = Boolean(S.dca); $("dca-on").checked = on; box.hidden = !on; if (!on) return;
@@ -430,9 +452,35 @@ function renderLive() { // una sezione in cima al report, solo con i dati che so
   const map = el("p",{className:"map"},"Mappa delle liquidazioni del mercato, gratis ma solo da guardare: ",el("a",{href:"https://coinmarketcap.com/charts/liquidation-heatmap/",target:"_blank",rel:"noopener",textContent:"CoinMarketCap"})," o ",el("a",{href:"https://www.coinglass.com/pro/futures/LiquidationHeatMap",target:"_blank",rel:"noopener",textContent:"CoinGlass"}),". Le zone più chiare sono dove si chiuderebbero tante posizioni: il prezzo spesso ci passa.");
   $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Aggiornato alle " + (LIVE.at ?? new Date()).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + ", ora italiana. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l]) => el("div",{},el("dt",{textContent:a}),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c})))),map);
 }
+/* ---------- versione nuova della pagina: avviso con un pulsante, i dati restano ---------- */
+const VERSION = document.querySelector('meta[name="app-version"]')?.content ?? "";
+async function checkVersion() { if (!VERSION || location.protocol === "file:") return; try { const v = (await ask("version.json?t=" + Date.now())).v;
+  if (v && v !== VERSION) { $("update").hidden = false; $("update-go").onclick = () => location.replace(location.pathname + "?v=" + encodeURIComponent(v) + location.hash); } } catch {} }
 /* ---------- salvare e ricaricare i propri dati ---------- */
 $("export").onclick = () => { const a = el("a",{href:URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"})),download:"simulatore-bitcoin-" + today() + ".json"}); document.body.append(a); a.click(); a.remove(); };
-$("import").onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.deposits)) throw 0; const before = localStorage.getItem(KEY); localStorage.setItem(KEY,JSON.stringify(d)); load(); split(); save(); render(); $("io-msg").textContent = "Dati ricaricati dal file."; } catch { $("io-msg").textContent = "Questo file non sembra un salvataggio del simulatore."; } ev.target.value = ""; };
+function checkBackup(d) { // restituisce l’elenco dei problemi: vuoto se il file si può usare
+  const bad = [], date = x => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(Date.parse(x)), pos = x => typeof x === "number" && isFinite(x) && x > 0, opt = x => x == null || pos(x);
+  if (!d || typeof d !== "object" || Array.isArray(d)) return ["il file non contiene un salvataggio del simulatore"];
+  if (!Array.isArray(d.deposits)) bad.push("manca l’elenco dei versamenti");
+  else d.deposits.forEach((x,i) => { if (!x || !pos(x.amount)) bad.push("versamento " + (i+1) + ": importo non valido"); if (!x || !date(x.date)) bad.push("versamento " + (i+1) + ": data non valida"); });
+  if (d.entries != null && !Array.isArray(d.entries)) bad.push("l’elenco degli ingressi non è valido");
+  if (Array.isArray(d.entries)) { const ids = new Set(); d.entries.forEach((e,i) => { const k = "ingresso " + (i+1) + ": ";
+    if (!e || typeof e !== "object") return bad.push(k + "non valido");
+    if (e.id == null || ids.has(String(e.id))) bad.push(k + "codice mancante o ripetuto"); ids.add(String(e.id));
+    if (e.type != null && !["spot","lev","short"].includes(e.type)) bad.push(k + "tipo sconosciuto");
+    if (!(typeof e.amount === "number" && isFinite(e.amount) && e.amount >= 0)) bad.push(k + "importo non valido");
+    if (!pos(e.price)) bad.push(k + "prezzo non valido");
+    if (e.type && e.type !== "spot" && !LEVERS.includes(e.lev)) bad.push(k + "leva non valida");
+    if (e.extra != null && !(typeof e.extra === "number" && e.extra >= 0)) bad.push(k + "margine aggiunto non valido");
+    if (e.filled != null && !date(e.filled)) bad.push(k + "data d’ingresso non valida");
+    if (!opt(e.sl) || !opt(e.tp)) bad.push(k + "stop loss o take profit non validi"); }); }
+  return bad;
+}
+$("import").onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ""; if (!f) return; let d;
+  try { d = JSON.parse(await f.text()); } catch { $("io-msg").textContent = "Questo file non è un salvataggio del simulatore: il tuo piano non è stato toccato."; return; }
+  const bad = checkBackup(d); if (bad.length) { $("io-msg").textContent = "File non usato, il tuo piano è rimasto com’era. Problemi: " + bad.slice(0,4).join("; ") + (bad.length > 4 ? "; e altri " + (bad.length-4) : "") + "."; return; }
+  const before = localStorage.getItem(KEY); try { localStorage.setItem(KEY,JSON.stringify(d)); S.entries = null; load(); S.entries ??= fromReport(); split(); save(); render(); $("io-msg").textContent = "Dati ricaricati dal file."; }
+  catch { try { if (before) localStorage.setItem(KEY,before); } catch {} load(); render(); $("io-msg").textContent = "Il file non si è potuto caricare: il tuo piano è rimasto com’era."; } };
 (async () => {
   try { const r = await fetch("report.json",{cache:"no-store"}); if (!r.ok) throw 0; R = await r.json(); } catch { $("headline").textContent = "Il report non si è caricato"; $("summary").textContent = "Controlla la connessione e ricarica la pagina."; $("start").hidden = true; return; }
   price = R.price; load(); if (R.eurusd?.rate) FX = {rate:R.eurusd.rate, at:"BCE " + del(day(R.eurusd.date).replace(/ \d{4}$/,"")), live:false}; S.entries ??= fromReport(); S.target ??= 35000; $("dep-date").value = today(); $("dep-date").max = today(); split(); render(); renderFx(); if (location.hash === "#analisi") view(true);
@@ -443,7 +491,9 @@ $("import").onchange = async ev => { const f = ev.target.files[0]; if (!f) retur
   $("dca-every").onchange = () => { S.dca.every = $("dca-every").value; save(); renderDca(); }; $("dca-from").onchange = () => { if ($("dca-from").value) { S.dca.from = $("dca-from").value; save(); renderDca(); } };
   $("eur").onchange = () => { S.eur = $("eur").checked; save(); render(); renderFx(); if (S.eur) livePrice(); };
   try { if (!localStorage.getItem("simulatore-bitcoin-ok")) { $("intro").showModal(); $("intro").addEventListener("close", () => { try { localStorage.setItem("simulatore-bitcoin-ok","1"); } catch {} }, {once:true}); } } catch {}
-  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); } }); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
+  const ro = new ResizeObserver(() => { drawDive(); drawSea(); if (capital()) drawValue(); }); ro.observe($("hero")); ro.observe($("val").parentElement); document.fonts?.ready.then(drawDive); addEventListener("visibilitychange", () => { if (!document.hidden) { livePrice(); liveMarket(); checkVersion(); } }); checkVersion(); setInterval(() => { if (!document.hidden) checkVersion(); }, 300000); addEventListener("pageshow", ev => { if (ev.persisted) { livePrice(); liveMarket(); } });
   livePrice(); liveMarket(); setInterval(() => { if (!document.hidden) livePrice(); }, 10000); setInterval(() => { if (!document.hidden) { liveMarket(); renderAlarm(); if (!busy()) renderReport(); } }, 60000);
 })();
+/* per le prove automatiche (tests/test_audit.py): solo lettura e calcolo, nessun dato esce dalla pagina */
+window.__sim = {positions, backtest, dca, BYBIT, refresh, get S() { return S; }, setHist: h => { HIST = h; }, setPrice: p => { price = p; }};
 }
