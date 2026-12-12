@@ -162,6 +162,11 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
     tilt = pendenza(d, sg); dd = dir_attesa(tilt)
     if len(band) > 2:
         b2 = band[2]
+        if not sera:  # guardiano notturno (in prova): solo se ha osservato la notte
+            try:
+                import notte; t = notte.riassunto()
+                if t: righe.append(t)
+            except Exception as e: righe.append(f"\n🌙 <b>La notte</b>: riassunto non disponibile ({type(e).__name__}).")
         righe.append('\n🔮 <b>Prossimi 2 giorni</b>')
         righe.append(f"Metà dei casi fra {r100(b2[1])} e {r100(b2[3])}. Rialzo oltre {r100(b2[3])} (1 caso su 4, fino a {r100(b2[4])}), ribasso sotto {r100(b2[1])} (1 su 4, fino a {r100(b2[0])}).")
         righe.append('I segnali pesati pendono ' + ('al rialzo.' if dd == 'rialzo' else 'al ribasso.' if dd == 'ribasso' else 'da nessuna parte: più probabile un mercato laterale.'))

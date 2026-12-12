@@ -32,12 +32,20 @@ def dec_tastiera(i, scelta=None):
 
 def invia(tipo, ai, titolo, testo, repo='', branch=''):
     """Manda a Eric una decisione da prendere (punti della revisione o proposta di correzione) e la registra."""
-    d = dec_carica(); i = time.strftime('%y%m%d%H%M%S')
-    testa = f"{'🔎 Punti della revisione' if tipo == 'punti' else '🛠️ Proposta di correzione'} di {NOMI.get(ai, ai)}: {titolo}"
+    d = dec_carica(); i = time.strftime('%y%m%d%H%M%S'); num = None; rifatta = False
+    if tipo == 'proposta':
+        prec = [v for v in d['items'].values() if v['tipo'] == 'proposta' and branch and v['branch'] == branch and v.get('num')]
+        if prec:  # versione rifatta di una correzione già numerata: tiene il suo numero, la vecchia è sostituita
+            num = prec[-1]['num']; rifatta = True
+            for v in prec: v['gestito'] = True; v['sostituita'] = True
+        else: num = d['prossimo'] = d.get('prossimo', 1)
+        if not prec: d['prossimo'] = num + 1
+    testa = (f"🔎 Punti della revisione di {NOMI.get(ai, ai)}: {titolo}" if tipo == 'punti'
+             else f"🛠️ Correzione n.{num}{' (versione rifatta)' if rifatta else ''} di {NOMI.get(ai, ai)}: {titolo}")
     if repo and branch: testa += f"\n📂 {repo} · ramo {branch}"
     r = call('sendMessage', {'chat_id': ADMIN, 'text': (testa + '\n\n' + testo.strip())[:4000], 'reply_markup': dec_tastiera(i)})
     d['items'][i] = {'tipo': tipo, 'ai': ai, 'titolo': titolo, 'repo': repo, 'branch': branch, 'stato': 'in attesa',
-                     'modifiche': '', 'msg': r['result']['message_id'], 'quando': time.strftime('%Y-%m-%dT%H:%M'), 'gestito': False}
+                     'modifiche': '', 'msg': r['result']['message_id'], 'quando': time.strftime('%Y-%m-%dT%H:%M'), 'gestito': False, 'num': num}
     dec_salva(d); print(i)
 
 def unisci(it):
@@ -54,6 +62,21 @@ def manda(body):
     try: call('sendMessage', dict(body, chat_id=ADMIN))
     except Exception as e: print('Messaggio non inviato:', type(e).__name__)
 
+def nome_corr(it): return f"Correzione n.{it.get('num', '?')}"
+
+def stato_correzioni():
+    """Una riga per sapere a che punto è ogni correzione (ultimi 45 giorni, versioni sostituite escluse)."""
+    d = dec_carica(); lim = time.strftime('%Y-%m-%d', time.localtime(time.time() - 45*86400)); g = {}
+    for it in d['items'].values():
+        if it['tipo'] != 'proposta' or not it.get('num') or it.get('sostituita') or it['quando'][:10] < lim: continue
+        k = ('integrate' if it.get('unita') or (it['stato'] == 'ok' and it['gestito']) else 'approvate, da integrare' if it['stato'] == 'ok'
+             else f"in lavorazione da {NOMI.get(it['ai'], it['ai'])} (modifica chiesta)" if it['stato'] == 'mod' else 'non approvate' if it['stato'] == 'no'
+             else 'in attesa di una tua decisione')
+        g.setdefault(k, []).append(it['num'])
+    if not g: return ''
+    tot = sum(len(v) for v in g.values())
+    return '📋 Stato correzioni: ' + '; '.join(f"{len(v)} su {tot} {k} (n.{', '.join(map(str, sorted(v)))})" for k, v in g.items()) + '.'
+
 def unioni_in_sospeso():
     """Correzioni approvate ma non ancora unite (es. rete caduta): si riprova a ogni giro, al massimo 5 volte."""
     d = dec_carica(); cambiato = False
@@ -61,9 +84,13 @@ def unioni_in_sospeso():
         if it['tipo'] == 'proposta' and it['stato'] == 'ok' and it['repo'].endswith('simulatore-bitcoin') and it['branch'] \
                 and not it.get('unita') and it.get('tentativi', 0) < 5:
             ok, err = unisci(it); it['tentativi'] = it.get('tentativi', 0) + 1; cambiato = True
-            if ok: it['unita'] = True; manda({'text': f"✅ Correzione di {NOMI.get(it['ai'], it['ai'])} unita su main e già attiva: {it['titolo']}"})
-            elif it['tentativi'] >= 5: manda({'text': f"⚠️ Non riesco a unire «{it['titolo']}» ({err[:150]}): ci pensa l'AI alla prossima revisione."})
+            if ok: it['unita'] = True
             print(time.strftime('%d/%m %H:%M'), 'unione', i, 'ok' if ok else 'fallita: ' + err[:100])
+            if ok or it['tentativi'] >= 5:
+                dec_salva(d)
+                manda({'text': (f"✅ {nome_corr(it)} integrata: è su main e già attiva ({it['titolo']})." if ok
+                                 else f"⚠️ {nome_corr(it)} NON integrata: l'unione non riesce ({err[:150]}). Ci pensa {NOMI.get(it['ai'], it['ai'])} alla prossima revisione.")
+                                + '\n' + stato_correzioni()})
     if cambiato: dec_salva(d)
 
 def decisione(q):
@@ -81,12 +108,17 @@ def decisione(q):
         try: call(metodo, corpo)
         except Exception as e: print('Telegram non ha risposto a', metodo, type(e).__name__)
     chi = NOMI.get(it['ai'], it['ai'])
+    nc = nome_corr(it) if it['tipo'] == 'proposta' else 'Punti della revisione'
     if scelta == 'mod':
-        manda({'text': f"✏️ Scrivi cosa cambiare rispondendo a quel messaggio (o qui sotto). Lo passo solo a {chi}."})
+        manda({'text': f"✏️ {nc}: scrivi cosa cambiare rispondendo a quel messaggio (o qui sotto). Lo passo solo a {chi}."})
+    elif scelta == 'no':
+        manda({'text': f"❌ {nc} non approvata: resta ferma." + ('\n' + stato_correzioni() if it['tipo'] == 'proposta' else '')})
     elif scelta == 'ok' and it['tipo'] == 'proposta' and it['repo'].endswith('simulatore-bitcoin') and it['branch']:
         unioni_in_sospeso()
     elif scelta == 'ok' and it['tipo'] == 'proposta':
-        manda({'text': f"✅ Approvata: la unirà {chi} alla prossima revisione."})
+        manda({'text': f"👍 {nc} approvata: la integra {chi} alla prossima revisione, e te lo scrivo quando è fatta.\n" + stato_correzioni()})
+    elif scelta == 'ok':
+        manda({'text': f"👍 {nc} approvati."})
     print(time.strftime('%d/%m %H:%M'), 'decisione', i, it['tipo'], it['ai'], scelta)
 
 def testo_admin(msg):
@@ -101,7 +133,7 @@ def testo_admin(msg):
     it = d['items'][i]; it['modifiche'] = (it.get('modifiche', '') + '\n' + msg['text']).strip(); it['stato'] = 'mod'; it['gestito'] = False
     if d.get('attende') == i: d['attende'] = None
     dec_salva(d)
-    call('sendMessage', {'chat_id': ADMIN, 'reply_to_message_id': msg['message_id'], 'text': f"👍 Modifica salvata e passata solo a {NOMI.get(it['ai'], it['ai'])}."})
+    call('sendMessage', {'chat_id': ADMIN, 'reply_to_message_id': msg['message_id'], 'text': f"👍 Modifica salvata e passata solo a {NOMI.get(it['ai'], it['ai'])}: {nome_corr(it) if it['tipo'] == 'proposta' else 'punti'} ora è in lavorazione, ti arriva rifatta con i pulsanti.\n" + stato_correzioni()})
     print(time.strftime('%d/%m %H:%M'), 'modifica per', it['ai'], i)
 
 def call(method, body):
@@ -157,7 +189,10 @@ if __name__ == '__main__':
     elif sys.argv[1:2] == ['--mie']:  # --mie <claude|codex>: decisioni di Eric rivolte SOLO a quella AI, ancora da gestire
         d = dec_carica(); print(json.dumps({k: v for k, v in d['items'].items() if v['ai'] == sys.argv[2] and not v['gestito']}, ensure_ascii=False, indent=1))
     elif sys.argv[1:2] == ['--gestito']:  # --gestito <id>: l'AI ha applicato la decisione
-        d = dec_carica(); d['items'][sys.argv[2]]['gestito'] = True; dec_salva(d); print('ok')
+        d = dec_carica(); it = d['items'][sys.argv[2]]; it['gestito'] = True; dec_salva(d); print('ok')
+        if it['tipo'] == 'proposta' and it['stato'] == 'ok' and it.get('num') and not it.get('unita'):
+            manda({'text': f"✅ {nome_corr(it)} integrata da {NOMI.get(it['ai'], it['ai'])} ({it['titolo']}).\n" + stato_correzioni()})
+    elif sys.argv[1:2] == ['--stato']: print(stato_correzioni())
     elif '--riepilogo' in sys.argv:  # tabella dei messaggi con i voti, dal più votato
         d = carica()
         for k, r in sorted(d['messaggi'].items(), key=lambda x: -len(x[1]['voti'])):
