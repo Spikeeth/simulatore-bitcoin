@@ -1,0 +1,119 @@
+"""Allarme "momento caldo": controlla il mercato ogni 5 minuti e pubblica un messaggio breve nel canale
+solo quando succede qualcosa di grosso. Gira sul server di casa (Redmi 9), non su GitHub.
+
+Scatta per: notizia economica in arrivo (30 minuti prima) e appena uscita (20 minuti dopo), movimento brusco
+del prezzo, liquidazioni a catena, leva che esplode o funding estremo, volatilità attesa che schizza.
+Le soglie sono state scelte sugli ultimi 90 giorni (vedi SOGLIE): circa 2-4 allarmi a settimana in tutto.
+Per non fare spam: ogni tipo di allarme al massimo una volta ogni 2 ore, e non più di 5 allarmi al giorno.
+Non sono consigli finanziari.
+"""
+import json, os, sys, time
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from genera_report import get, telegram, usd, it, EVENTS, REPORT  # stesse funzioni del report
+
+ROME = ZoneInfo('Europe/Rome')
+STATO = os.environ.get('CALDO_STATO', os.path.join(HERE, 'caldo_stato.json'))
+SOGLIE = {
+    'prezzo15': 2.0,     # % di escursione in 15 minuti (90 giorni: ~1,6 volte a settimana)
+    'prezzo60': 3.0,     # % di escursione in 1 ora (~1,7 a settimana)
+    'liq': 8e6,          # $ liquidati in un'ora su Gate.io da una parte sola (oltre il 98° percentile)
+    'oi60': 4.0,         # % di variazione delle posizioni aperte su Hyperliquid in un'ora
+    'fund_alto': 5e-5,   # funding all'ora: 0,005% = euforia forte al rialzo
+    'fund_basso': -2e-5, # funding all'ora: −0,002% = molti pagano per stare al ribasso
+    'dvol60': 6.0,       # punti di volatilità attesa (Deribit) guadagnati in un'ora (~2% delle ore)
+}
+PAUSA = timedelta(hours=2); MAX_GIORNO = 5
+
+def carica():
+    try: return json.load(open(STATO))
+    except Exception: return {'inviati': [], 'oi': [], 'dvol': [], 'eventi': {}}
+
+def candele():
+    k = get('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&limit=12')
+    c = [(float(x[1]), float(x[2]), float(x[3]), float(x[4])) for x in k]
+    rng = lambda xs: (max(x[1] for x in xs), min(x[2] for x in xs), xs[0][0], xs[-1][3])
+    return rng(c[-3:]), rng(c), c[-1][3]
+
+def controlla(st, now):
+    """Restituisce gli allarmi del momento: (tipo, titolo, righe di dettaglio)."""
+    out, ctx = [], {}
+    (h15, l15, o15, c15), (h60, l60, o60, c60), P = candele(); ctx['P'] = P
+    for tipo, (h, l, o, c), soglia, quando in (('prezzo15', (h15, l15, o15, c15), SOGLIE['prezzo15'], '15 minuti'), ('prezzo60', (h60, l60, o60, c60), SOGLIE['prezzo60'], 'un’ora')):
+        if 100*(h/l-1) >= soglia:
+            ch = 100*(c/o-1); out.append(('prezzo', f"Bitcoin {'+' if ch > 0 else '−'}{it(abs(ch), 1)}% in {quando}", [f"Escursione {usd(l)} → {usd(h)} ({it(100*(h/l-1), 1)}%)."])); break
+    try:
+        m, cx = get('https://api.hyperliquid.xyz/info', {'type': 'metaAndAssetCtxs'}); i = [a['name'] for a in m['universe']].index('BTC')
+        oi, fund = float(cx[i]['openInterest']), float(cx[i]['funding']); ctx['fund'] = fund
+        st['oi'] = [x for x in st['oi'] if now.timestamp()-x[0] < 3900] + [[now.timestamp(), oi]]
+        old = [x for x in st['oi'] if now.timestamp()-x[0] >= 3300]
+        if old:
+            d = 100*(oi/old[0][1]-1); ctx['oi60'] = d
+            if abs(d) >= SOGLIE['oi60']: out.append(('leva', f"Posizioni con leva {'+' if d > 0 else '−'}{it(abs(d), 1)}% in un’ora", ['Entrano molte scommesse nuove: più carburante per un movimento forte.' if d > 0 else 'Si chiudono molte posizioni, anche forzatamente.']))
+        if fund >= SOGLIE['fund_alto']: out.append(('funding', 'Funding molto alto', [f"{it(100*fund, 4)}% all’ora: molti pagano per stare al rialzo. In passato spesso prima di discese."]))
+        elif fund <= SOGLIE['fund_basso']: out.append(('funding', 'Funding molto negativo', [f"{it(100*fund, 4)}% all’ora: molti pagano per stare al ribasso. Rischio di short squeeze."]))
+    except Exception as e: print('Hyperliquid:', e)
+    try:
+        g = get('https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=1')[-1]
+        lo, sh = float(g.get('long_liq_usd', 0)), float(g.get('short_liq_usd', 0))
+        for lato, v in (('long', lo), ('short', sh)):
+            if v >= SOGLIE['liq']: out.append(('liq', f"Liquidazioni a catena dei {lato}", [f"{it(v/1e6, 1)} milioni $ di {lato} chiusi forzatamente nell’ultima ora su Gate.io (di solito meno di 0,1)."]))
+    except Exception as e: print('Gate.io:', e)
+    try:
+        dv = get('https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=60&start_timestamp=%d&end_timestamp=%d' % ((now.timestamp()-4000)*1000, now.timestamp()*1000))['result']['data']
+        if dv and dv[-1][4]-dv[0][4] >= SOGLIE['dvol60']: out.append(('vol', 'Volatilità attesa in forte salita', [f"Indice DVOL di Deribit da {it(dv[0][4])} a {it(dv[-1][4])} in un’ora: il mercato delle opzioni si prepara a un movimento grande."]))
+    except Exception as e: print('Deribit:', e)
+    for e in json.load(open(EVENTS))['events']:  # update_at è un'ora dopo l'evento
+        t = datetime.fromisoformat(e['update_at'].replace('Z', '+00:00')) - timedelta(hours=1); ora = t.astimezone(ROME).strftime('%H:%M')
+        if t-timedelta(minutes=35) <= now < t-timedelta(minutes=20) and not st['eventi'].get(e['update_at'] + ':prima'):
+            st['eventi'][e['update_at'] + ':prima'] = 1; out.append(('evento-prima', f"Alle {ora} esce {e['why']}", ['Nei minuti dopo il dato Bitcoin si muove spesso in fretta, in entrambe le direzioni.']))
+        if t+timedelta(minutes=15) <= now < t+timedelta(minutes=40) and not st['eventi'].get(e['update_at'] + ':dopo'):
+            st['eventi'][e['update_at'] + ':dopo'] = 1; out.append(('evento-dopo', f"È uscito {e['why']}", [f"Reazione dei primi minuti: prezzo {'+' if c15 > o15 else '−'}{it(abs(100*(c15/o15-1)), 1)}% negli ultimi 15 minuti."]))
+    return out, ctx
+
+def livelli(P):
+    """Livelli vicini dall'ultimo report: gruppi di liquidazioni e fascia a 2 giorni."""
+    try: r = json.load(open(REPORT, encoding='utf-8'))
+    except Exception: return ''
+    m, b = r.get('liqmap') or {}, ((r.get('verifica') or {}).get('band') or [None]*3)[2]
+    x = []
+    mid = lambda l: round(sum(l[:2])/2/100)*100
+    if m.get('bigLong') and mid(m['bigLong']) < P: x.append(f"long da liquidare a {usd(mid(m['bigLong']))}")
+    if m.get('bigShort') and mid(m['bigShort']) > P: x.append(f"short da liquidare a {usd(mid(m['bigShort']))}")
+    if b: x.append(f"fascia a 2 giorni {usd(round(b[1]/100)*100)} – {usd(round(b[3]/100)*100)}")
+    return ('\nLivelli vicini: ' + ' · '.join(x)) if x else ''
+
+def main(prova=False):
+    st = carica(); now = datetime.now(UTC); oggi = now.astimezone(ROME).date().isoformat()
+    allarmi, ctx = controlla(st, now)
+    fatti = [x for x in st['inviati'] if x['d'] == oggi]
+    nuovi = []
+    for tipo, titolo, righe in allarmi:
+        ultimo = max((datetime.fromisoformat(x['t']) for x in st['inviati'] if x['tipo'] == tipo), default=None)
+        if not tipo.startswith('evento') and ultimo and now-ultimo < PAUSA: continue
+        if len(fatti)+len(nuovi) >= MAX_GIORNO: print('Tetto giornaliero raggiunto:', titolo); continue
+        nuovi.append((tipo, titolo, righe))
+    if nuovi:
+        P = ctx['P']; titolo = nuovi[0][1] if len(nuovi) == 1 else ' · '.join(t for _, t, _ in nuovi[:2])
+        testo = f"🔥 <b>Momento caldo: {titolo}</b>\nPrezzo {usd(P)}"
+        for _, _, righe in nuovi: testo += '\n' + ' '.join(righe)
+        extra = [f"funding {it(100*ctx['fund'], 4)}%/h"] if 'fund' in ctx else []
+        if 'oi60' in ctx: extra.append(f"posizioni aperte {'+' if ctx['oi60'] > 0 else '−'}{it(abs(ctx['oi60']), 1)}% in un’ora")
+        if extra: testo += '\n' + ' · '.join(extra)
+        testo += livelli(P) + '\n\n<i>Non sono consigli finanziari: sono dati messi in fila.</i>'
+        telegram(testo)
+        if not prova: st['inviati'] = [x for x in st['inviati'] if now-datetime.fromisoformat(x['t']) < timedelta(days=7)] + [{'tipo': t, 't': now.isoformat(), 'd': oggi} for t, _, _ in nuovi]
+        print('Allarme:', titolo)
+    else: print(now.astimezone(ROME).strftime('%H:%M'), 'calmo')
+    if not prova: json.dump(st, open(STATO, 'w'))
+
+if __name__ == '__main__':
+    if '--ciclo' in sys.argv:
+        while True:
+            try: main()
+            except Exception as e: print('Errore:', type(e).__name__, e)
+            time.sleep(300)
+    else: main(prova='--prova' in sys.argv)

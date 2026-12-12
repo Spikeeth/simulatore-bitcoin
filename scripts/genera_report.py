@@ -249,11 +249,13 @@ def build(force=False):
     print('Report aggiornato', r['updated'], 'prezzo', P, 'media', M, 'errori:', errors or 'nessuno')
 
 PAGE = 'https://spikeeth.github.io/simulatore-bitcoin/'
+# Pulsanti di voto sotto ogni messaggio: i numeri li aggiorna scripts/feedback.py, che gira sul server di casa.
+PULSANTI = {'inline_keyboard': [[{'text': '👍 Utile', 'callback_data': 'fb:u'}, {'text': '👎 Non utile', 'callback_data': 'fb:n'}]]}
 def telegram(text):
     """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Senza le due chiavi non fa nulla."""
     token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
     if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return
-    try: get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True}, tries=2); print('Avviso inviato nel canale.')
+    try: get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=2); print('Avviso inviato nel canale.')
     except Exception as e: print('Avviso non inviato:', type(e).__name__)
 
 def avvisi(r, old_price, why):
