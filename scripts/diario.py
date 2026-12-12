@@ -94,6 +94,29 @@ def lezione(att, v, a, ok, oi_ch, gt, eventi):
     if gi and a != v: out += ' Avevano ragione: ' + ', '.join(gi[:3]) + ' → contano di più.'
     return out
 
+def shock(get, da):
+    """Quanta parte dell'escursione del giorno è avvenuta in una sola candela da 15 minuti (1 = tutto in un colpo)."""
+    k = get('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&startTime=%d&limit=100' % int(da.timestamp()*1000))
+    if not k: return 0, None
+    hi = max(float(x[2]) for x in k); lo = min(float(x[3]) for x in k); tot = hi-lo
+    big = max(k, key=lambda x: float(x[2])-float(x[3]))
+    return ((float(big[2])-float(big[3]))/tot if tot else 0), datetime.fromtimestamp(big[0]/1000, UTC)
+
+def allarmi_ieri(da):
+    """Allarmi "momento caldo" scattati nella finestra (file del server di casa, se c'è)."""
+    try: st = json.load(open(os.environ.get('CALDO_STATO', os.path.expanduser('~/bots/caldo-stato.json'))))
+    except Exception: return []
+    return [x['tipo'] for x in st.get('inviati', []) if x['t'] >= da.isoformat()]
+
+def causa(a, v, sc, ok, eventi, quota_shock, ch, allarmi):
+    """Classifica l'errore: giusta / prevedibile / imprevedibile (cigno nero) / dato mancante. Solo regole fisse sui dati."""
+    if a == v and sc >= 60: return 'giusta', ''
+    giusti = [n.split(': ', 1)[1] for n, g in ok.items() if g]
+    if eventi: return 'prevedibile', f"c'era in calendario {', '.join(eventi)}: andava data più cautela"
+    if giusti: return 'prevedibile', f"alcuni segnali indicavano la direzione giusta ({', '.join(giusti[:3])}) ma pesavano poco"
+    if quota_shock >= .5 and abs(ch) >= 2: return 'imprevedibile', "gran parte del movimento è avvenuta in 15 minuti senza segnali prima: probabile notizia inattesa (cigno nero)" + (' — l’allarme momento caldo l’ha segnalato' if allarmi else '')
+    return 'dato mancante', 'nessuno dei dati che leggiamo lo indicava: ci manca una fonte (da valutare nella revisione mensile)'
+
 def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False):
     """Scrive il messaggio del mattino e salva le aspettative di oggi.
     Con sera=True è l'aggiornamento della sera: confronta con le aspettative di stamattina, senza voto definitivo
@@ -122,8 +145,14 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
         righe.append(f"\n🎯 <b>{'Aspettative di stamattina: finora rispettate' if sera else 'Aspettative di ieri: rispettate'} al {sc}%</b>")
         righe.append(f"Attese: {a}, metà dei casi fra {r100(b[1])} e {r100(b[3])}. {'Finora è' if sera else 'È stato'} {vv}: {'ora' if sera else 'chiusura'} {usd(g24['c'])}"
                      + (', dentro la fascia.' if b[1] <= g24['c'] <= b[3] else ', fuori dalla fascia centrale ma dentro i casi estremi.' if b[0] <= g24['c'] <= b[4] else ', fuori anche dai casi estremi.'))
-        if not sera: righe.append('📚 <b>Cosa impariamo:</b> ' + lezione(att, vv, a, ok, oi_ch, gt, list(eventi_ieri)))
-        if not sera: esito = {'date': ieri, 'voto': sc, 'ch': round(chv, 2), 'segnali': ok}
+        if not sera:
+            try: qs, quando = shock(get, da)
+            except Exception: qs, quando = 0, None
+            tipo, perche = causa(a, vv, sc, ok, list(eventi_ieri), qs, chv, allarmi_ieri(da))
+            righe.append('📚 <b>Cosa impariamo:</b> ' + lezione(att, vv, a, ok, oi_ch, gt, list(eventi_ieri)))
+            if tipo != 'giusta': righe.append(f"🧭 <b>Errore {tipo}:</b> {perche}.")
+            esito = {'date': ieri, 'voto': sc, 'ch': round(chv, 2), 'segnali': ok, 'tipo': tipo, 'perche': perche,
+                     'shock15': round(qs, 2), 'eventi': list(eventi_ieri)}
     elif not sera: righe.append('\n🎯 <b>Aspettative</b>: primo giorno del diario, il confronto parte da domani.')
     if g24:
         t, s = cosa_successo(100*(g24['c']/g24['o']-1), oi_ch, gt, g24['buy'])
@@ -167,7 +196,9 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
     n = len(d['esiti'])
     if n:
         media = sum(e['voto'] for e in d['esiti'][-FINESTRA:])/min(n, FINESTRA)
-        righe.append(f"\n<i>Diario: {n} giorn{'o' if n == 1 else 'i'} confrontat{'o' if n == 1 else 'i'}, voto medio {num(media)}%." + (' Ancora pochi per fidarsi dei pesi.' if n < 20 else '') + '</i>')
+        tipi = [e.get('tipo') for e in d['esiti'][-FINESTRA:] if e.get('tipo') and e.get('tipo') != 'giusta']
+        mem = (' Errori recenti: ' + ', '.join(f"{tipi.count(t)} {t}" for t in ('prevedibile', 'imprevedibile', 'dato mancante') if tipi.count(t)) + '.') if tipi else ''
+        righe.append(f"\n<i>Diario: {n} giorn{'o' if n == 1 else 'i'} confrontat{'o' if n == 1 else 'i'}, voto medio {num(media)}%." + mem + (' Ancora pochi per fidarsi dei pesi.' if n < 20 else '') + '</i>')
     if sera: return '\n'.join(righe)
     d['attese'][oggi] = {'at': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'p0': P, 'band1': band[1] if len(band) > 1 else [P]*5,
                         'band2': band[2] if len(band) > 2 else [P]*5, 'tilt': round(tilt, 3), 'segnali': sg}
