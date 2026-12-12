@@ -43,7 +43,7 @@ def invia(tipo, ai, titolo, testo, repo='', branch=''):
 def unisci(it):
     """Approvata una correzione del simulatore: il server la unisce su main da solo (ha la chiave in scrittura)."""
     import subprocess
-    cmd = f"cd {SIM} && git fetch -q origin {it['branch']} && git pull -q --rebase origin main && git merge -q --no-ff -m 'Correzione approvata da Eric: {it['titolo'][:60]}' FETCH_HEAD && git push -q origin main"
+    cmd = f"cd {SIM} && git pull -q --rebase origin main && git fetch -q origin +{it['branch']}:refs/remotes/origin/{it['branch']} && git merge -q --no-ff -m 'Correzione approvata da Eric: {it['titolo'][:60]}' origin/{it['branch']} && git merge-base --is-ancestor origin/{it['branch']} HEAD && git push -q origin main"
     r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
     if r.returncode == 0:  # l'allarme gira sempre: va riavviato per usare il codice nuovo (il report si rilegge da solo)
         subprocess.run(['bash', '-c', 'SVDIR=$PREFIX/var/service sv restart caldo'], capture_output=True, timeout=30)
