@@ -292,7 +292,8 @@ def extra(r):
         out += f"\n🟡↔️ <b>Laterale</b>, 1 caso su 2: fra {r100(b[1])} e {r100(b[3])}, centro {r100(b[2])}."
         out += f"\n🔴⬇️ <b>Ribasso</b>, 1 caso su 4: sotto {r100(b[1])}, fino a circa {r100(b[0])} nei casi più forti."
         P = r['price']; d = lambda l: it(100*abs((l[0]+l[1])/2/P-1), 1) + '%'
-        if bl or bs: out += '\n\n<b>Liquidazioni più vicine</b> (posizioni vere su Hyperliquid):' + (f"\n🧲 short fra {usd(bs[0])} e {usd(bs[1])}, {it(bs[3])} BTC, {d(bs)} sopra" if bs else '') + (f"\n🧲 long fra {usd(bl[0])} e {usd(bl[1])}, {it(bl[2])} BTC, {d(bl)} sotto" if bl else '') + '\nIl prezzo spesso va a cercare questi gruppi; non è detto che ci arrivi.'
+        from liqmap import copertura
+        if bl or bs: out += f'\n\n<b>Liquidazioni più vicine</b> (posizioni vere su Hyperliquid; i conti letti sono {copertura(m)}):' + (f"\n🧲 short fra {usd(bs[0])} e {usd(bs[1])}, {it(bs[3])} BTC, {d(bs)} sopra" if bs else '') + (f"\n🧲 long fra {usd(bl[0])} e {usd(bl[1])}, {it(bl[2])} BTC, {d(bl)} sotto" if bl else '') + '\nIl prezzo spesso va a cercare questi gruppi; non è detto che ci arrivi.'
     return out
 
 def due():

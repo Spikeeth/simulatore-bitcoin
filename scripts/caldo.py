@@ -84,6 +84,8 @@ def livelli(P):
     if m.get('bigLong') and mid(m['bigLong']) < P: x.append(f"long da liquidare a {usd(mid(m['bigLong']))}")
     if m.get('bigShort') and mid(m['bigShort']) > P: x.append(f"short da liquidare a {usd(mid(m['bigShort']))}")
     if b: x.append(f"fascia a 2 giorni {usd(round(b[1]/100)*100)} – {usd(round(b[3]/100)*100)}")
+    if m.get('bigLong') or m.get('bigShort'):
+        from liqmap import copertura; x.append('liquidazioni dai conti letti, ' + copertura(m))
     return ('\nLivelli vicini: ' + ' · '.join(x)) if x else ''
 
 def main(prova=False):

@@ -76,6 +76,9 @@ def cosa_successo(ch, oi_ch, gt, buy):
     if gt and gt['long_liq'] + gt['short_liq']:
         mil = lambda x: num(x/1e6, 1) + ' mln $'
         extra += f" Liquidati {mil(gt['long_liq'])} di long e {mil(gt['short_liq'])} di short (Gate.io)."
+    if gt:
+        from verifica import testo_okx
+        if testo_okx(gt, lambda x: num(x/1e6, 1) + ' mln $'): extra += ' ' + testo_okx(gt, lambda x: num(x/1e6, 1) + ' mln $')
     return t, s + extra
 
 def lezione(att, v, a, ok, oi_ch, gt, eventi):
@@ -178,13 +181,14 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
         dati.append(f"Ci sono più conti in long che in short: {num(q, 2)} long per ogni short (Gate.io)" if q >= 1.05 else
                     f"Ci sono più conti in short che in long: {num(1/q, 2)} short per ogni long (Gate.io)" if q <= .95 else
                     f"Conti in long e in short quasi alla pari: {num(q, 2)} long per ogni short (Gate.io)")
+    from liqmap import copertura
     bl, bs = m.get('bigLong'), m.get('bigShort')
     prec = d.get('mappa_prec') or {}
     stabile = lambda l, k: bool(prec.get(k)) and abs((l[0]+l[1])/2/((prec[k][0]+prec[k][1])/2)-1) < .01
     for l, k, lato, btc in ((bl, 'bigLong', 'long', 2), (bs, 'bigShort', 'short', 3)):
         if not l: continue
         mid = (l[0]+l[1])/2; mln = l[btc]*mid/1e6
-        dati.append(f"{lato.capitalize()} liquidabili intorno a {r100(mid)}: circa {num(mln, 0 if mln >= 10 else 1)} mln $ fra i conti letti su Hyperliquid (allo stato attuale"
+        dati.append(f"{lato.capitalize()} liquidabili intorno a {r100(mid)}: circa {num(mln, 0 if mln >= 10 else 1)} mln $ fra i conti letti su Hyperliquid, che sono {copertura(m)} (allo stato attuale"
                     + (', già presenti al report precedente' if stabile(l, k) else ', gruppo nuovo dal report precedente' if prec.get(k) else '') + ')')
     d['mappa_prec'] = {'bigLong': bl, 'bigShort': bs}
     if r.get('extra'): dati.append('Prossimo evento: ' + r['extra'][0]['why'])
