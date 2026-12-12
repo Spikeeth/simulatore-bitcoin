@@ -6,6 +6,11 @@ e i più attivi del mese. La copertura (quanti BTC delle posizioni aperte totali
 """
 import time, threading
 
+def copertura(m):
+    """Frase breve sulla copertura, da mettere accanto ai numeri della mappa (anche nei messaggi Telegram)."""
+    c = (m or {}).get('coverage')
+    return f"circa il {round(100*c)}% delle posizioni aperte su Hyperliquid" if c else 'una parte non misurata delle posizioni aperte su Hyperliquid'
+
 LB = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard'
 INFO = 'https://api.hyperliquid.xyz/info'
 
