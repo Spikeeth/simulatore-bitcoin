@@ -155,7 +155,8 @@ def riassunto(data=None):
     if a.get('errore'): return f"\n🌙 <b>La notte</b> (in prova): {a['errore']}, confronto non fatto."
     r = ['\n🌙 <b>La notte, 1–6</b> (in prova, da valutare)']
     if a['prezzo'][0] and a['prezzo'][1]:
-        r.append(f"Prezzo da {a['prezzo'][0]:,.0f} $ a {a['prezzo'][1]:,.0f} $ (" + f"{100*(a['prezzo'][1]/a['prezzo'][0]-1):+.1f}".replace('.', ',') + "%).")
+        pi, pf = (f"{x:,.0f}".replace(',', '.') for x in a['prezzo'])
+        r.append(f"Prezzo da {pi} $ a {pf} $ (" + f"{100*(a['prezzo'][1]/a['prezzo'][0]-1):+.1f}".replace('.', ',') + "%).")
     r.append(f"Blocchi osservati: {a['blocchi']}, transazioni sopra 100 BTC: {a['sopra100']}.")
     for f in sorted(a['fatti'], key=lambda f: f['t'])[:6]:
         ora = datetime.fromtimestamp(f['t'], ROME).strftime('%H:%M')
