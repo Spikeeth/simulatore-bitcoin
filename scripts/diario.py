@@ -138,19 +138,32 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
         righe.append('I segnali pesati pendono ' + ('al rialzo.' if dd == 'rialzo' else 'al ribasso.' if dd == 'ribasso' else 'da nessuna parte: più probabile un mercato laterale.'))
     dati = []
     lv = next((g for g in r.get('groups', []) if g['name'] == 'Leva nel mercato'), None)
-    if lv: dati += [f"{row[0].split(',')[0].lower()} {row[1]}" for row in lv['rows'] if row[0].startswith('Funding')]
+    if lv:
+        for row in lv['rows']:
+            if row[0].startswith('Funding'):
+                dati.append(f"Funding {row[1]} all’ora: " + ('chi scommette al rialzo paga chi scommette al ribasso' if not row[1].startswith('−') else 'chi scommette al ribasso paga chi scommette al rialzo'))
     um = next((g for g in r.get('groups', []) if g['name'].startswith('Umore')), None)
-    if um: dati += [f"paura e avidità {row[1]}" for row in um['rows'] if 'paura' in row[0].lower()]
-    if gt: dati.append(f"conti long per ogni short {num(gt['lsr'], 2)}")
+    if um: dati += [f"Paura e avidità {row[1]} (0 = paura estrema, 100 = euforia)" for row in um['rows'] if 'paura' in row[0].lower()]
+    if gt:
+        q = gt['lsr']
+        dati.append(f"Ci sono più conti in long che in short: {num(q, 2)} long per ogni short (Gate.io)" if q >= 1.05 else
+                    f"Ci sono più conti in short che in long: {num(1/q, 2)} short per ogni long (Gate.io)" if q <= .95 else
+                    f"Conti in long e in short quasi alla pari: {num(q, 2)} long per ogni short (Gate.io)")
     bl, bs = m.get('bigLong'), m.get('bigShort')
-    if bl: dati.append(f"long liquidabili a {r100((bl[0]+bl[1])/2)}")
-    if bs: dati.append(f"short liquidabili a {r100((bs[0]+bs[1])/2)}")
-    if r.get('extra'): dati.append('prossimo evento: ' + r['extra'][0]['why'])
-    if dati: righe.append('\n📌 <b>Dati utili:</b> ' + ' · '.join(dati))
+    prec = d.get('mappa_prec') or {}
+    stabile = lambda l, k: bool(prec.get(k)) and abs((l[0]+l[1])/2/((prec[k][0]+prec[k][1])/2)-1) < .01
+    for l, k, lato, btc in ((bl, 'bigLong', 'long', 2), (bs, 'bigShort', 'short', 3)):
+        if not l: continue
+        mid = (l[0]+l[1])/2; mln = l[btc]*mid/1e6
+        dati.append(f"{lato.capitalize()} liquidabili intorno a {r100(mid)}: circa {num(mln, 0 if mln >= 10 else 1)} mln $ fra i conti letti su Hyperliquid (allo stato attuale"
+                    + (', già presenti al report precedente' if stabile(l, k) else ', gruppo nuovo dal report precedente' if prec.get(k) else '') + ')')
+    d['mappa_prec'] = {'bigLong': bl, 'bigShort': bs}
+    if r.get('extra'): dati.append('Prossimo evento: ' + r['extra'][0]['why'])
+    if dati: righe.append('\n📌 <b>Dati utili</b>\n' + '\n'.join('• ' + x for x in dati))
     if len(band) > 2:
         ing = [f"{r100(b2[1])} (bordo basso della fascia)"] + ([f"{r100((bl[0]+bl[1])/2)} (gruppo di long da liquidare)"] if bl and (bl[0]+bl[1])/2 < P else [])
         usc = [f"{r100(b2[3])} (bordo alto della fascia)"] + ([f"{r100((bs[0]+bs[1])/2)} (gruppo di short da liquidare)"] if bs and (bs[0]+bs[1])/2 > P else [])
-        righe.append('\n🎚️ <b>Livelli</b> (non sono consigli)\nPossibili ingressi: ' + ' · '.join(ing) + '\nPer chi è già dentro, possibili uscite: ' + ' · '.join(usc))
+        righe.append('\n🎚️ <b>Livelli</b> (non sono consigli)\nPossibili ingressi:\n' + '\n'.join('• ' + x for x in ing) + '\nPer chi è già dentro, possibili uscite:\n' + '\n'.join('• ' + x for x in usc))
     n = len(d['esiti'])
     if n:
         media = sum(e['voto'] for e in d['esiti'][-FINESTRA:])/min(n, FINESTRA)
