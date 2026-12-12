@@ -264,6 +264,13 @@ def avvisi(r, old_price, why):
     for l in crossed: telegram(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
     if why.startswith('movimento'):
         ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
+    elif why in ('mattina', 'sera'):
+        import diario, verifica
+        st = json.load(open(STATE)) if os.path.exists(STATE) else {}
+        ieri = (datetime.now(UTC).date()-timedelta(days=1)).isoformat()
+        testo = diario.report_mattino(r, get, verifica.gate, st.get('oi'), [e['why'] for e in json.load(open(EVENTS))['events'] if e['update_at'][:10] == ieri], salva='--prova' not in sys.argv, sera=why == 'sera')
+        telegram(testo + note)
+        if '--prova' not in sys.argv: st[why] = datetime.now(ROME).date().isoformat(); json.dump(st, open(STATE, 'w'), indent=1)
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
         telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
@@ -285,8 +292,12 @@ def extra(r):
 def due():
     """Decide se è ora: le 7 italiane, un'ora dopo un evento, o un movimento forte del prezzo."""
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']; now = datetime.now(UTC)
-    last = datetime.fromisoformat(old['updated'].replace('Z', '+00:00')); local = now.astimezone(ROME)
-    if local.hour >= 7 and last.astimezone(ROME).date() < local.date(): return 'mattina'
+    last = datetime.fromisoformat(old['updated'].replace('Z', '+00:00'))
+    local = (now + timedelta(minutes=10)).astimezone(ROME)  # parte 10 minuti prima: raccogliere i dati richiede alcuni minuti
+    state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    # il report del mattino si segna a parte: un report manuale dopo mezzanotte non lo deve far saltare
+    if local.hour >= 21 and state.get('sera', '') < local.date().isoformat(): return 'sera'
+    if 7 <= local.hour < 21 and state.get('mattina', '') < local.date().isoformat(): return 'mattina'
     for e in events:
         t = datetime.fromisoformat(e['update_at'].replace('Z', '+00:00'))
         if t <= now < t+timedelta(hours=2) and last < t: return 'evento: ' + e['why']
@@ -297,6 +308,6 @@ def due():
     return None
 
 if __name__ == '__main__':
-    why = 'manuale' if '--forza' in sys.argv else due()
+    why = 'mattina' if '--mattina' in sys.argv else 'sera' if '--sera' in sys.argv else 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
     print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(); avvisi(json.load(open(REPORT)), before, why)
