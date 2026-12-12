@@ -45,7 +45,26 @@ def unisci(it):
     import subprocess
     cmd = f"cd {SIM} && git fetch -q origin {it['branch']} && git pull -q --rebase origin main && git merge -q --no-ff -m 'Correzione approvata da Eric: {it['titolo'][:60]}' FETCH_HEAD && git push -q origin main"
     r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
+    if r.returncode == 0:  # l'allarme gira sempre: va riavviato per usare il codice nuovo (il report si rilegge da solo)
+        subprocess.run(['bash', '-c', 'SVDIR=$PREFIX/var/service sv restart caldo'], capture_output=True, timeout=30)
     return r.returncode == 0, (r.stderr or r.stdout)[-300:]
+
+def manda(body):
+    """Messaggio a Eric che non blocca mai il resto: se Telegram non risponde lo si scrive nel registro."""
+    try: call('sendMessage', dict(body, chat_id=ADMIN))
+    except Exception as e: print('Messaggio non inviato:', type(e).__name__)
+
+def unioni_in_sospeso():
+    """Correzioni approvate ma non ancora unite (es. rete caduta): si riprova a ogni giro, al massimo 5 volte."""
+    d = dec_carica(); cambiato = False
+    for i, it in d['items'].items():
+        if it['tipo'] == 'proposta' and it['stato'] == 'ok' and it['repo'].endswith('simulatore-bitcoin') and it['branch'] \
+                and not it.get('unita') and it.get('tentativi', 0) < 5:
+            ok, err = unisci(it); it['tentativi'] = it.get('tentativi', 0) + 1; cambiato = True
+            if ok: it['unita'] = True; manda({'text': f"✅ Correzione di {NOMI.get(it['ai'], it['ai'])} unita su main e già attiva: {it['titolo']}"})
+            elif it['tentativi'] >= 5: manda({'text': f"⚠️ Non riesco a unire «{it['titolo']}» ({err[:150]}): ci pensa l'AI alla prossima revisione."})
+            print(time.strftime('%d/%m %H:%M'), 'unione', i, 'ok' if ok else 'fallita: ' + err[:100])
+    if cambiato: dec_salva(d)
 
 def decisione(q):
     m = q['message']; _, i, scelta = q['data'].split(':')
@@ -57,16 +76,17 @@ def decisione(q):
     if scelta == 'no': it['gestito'] = True
     d['attende'] = i if scelta == 'mod' else (None if d.get('attende') == i else d.get('attende'))
     dec_salva(d)
-    call('editMessageReplyMarkup', {'chat_id': ADMIN, 'message_id': m['message_id'], 'reply_markup': dec_tastiera(i, scelta)})
-    call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': ESITI[scelta]})
+    for metodo, corpo in (('answerCallbackQuery', {'callback_query_id': q['id'], 'text': ESITI[scelta]}),
+                          ('editMessageReplyMarkup', {'chat_id': ADMIN, 'message_id': m['message_id'], 'reply_markup': dec_tastiera(i, scelta)})):
+        try: call(metodo, corpo)
+        except Exception as e: print('Telegram non ha risposto a', metodo, type(e).__name__)
     chi = NOMI.get(it['ai'], it['ai'])
     if scelta == 'mod':
-        call('sendMessage', {'chat_id': ADMIN, 'text': f"✏️ Scrivi cosa cambiare rispondendo a quel messaggio (o qui sotto). Lo passo solo a {chi}."})
+        manda({'text': f"✏️ Scrivi cosa cambiare rispondendo a quel messaggio (o qui sotto). Lo passo solo a {chi}."})
     elif scelta == 'ok' and it['tipo'] == 'proposta' and it['repo'].endswith('simulatore-bitcoin') and it['branch']:
-        ok, err = unisci(it); it['gestito'] = ok; d = dec_carica(); d['items'][i] = it; dec_salva(d)
-        call('sendMessage', {'chat_id': ADMIN, 'text': '✅ Correzione unita su main e già attiva.' if ok else f'⚠️ Non sono riuscito a unirla da solo: lo farà il PC alla prossima accensione. ({err[:150]})'})
+        unioni_in_sospeso()
     elif scelta == 'ok' and it['tipo'] == 'proposta':
-        call('sendMessage', {'chat_id': ADMIN, 'text': '✅ Approvata: il PC la unirà alla prossima accensione.'})
+        manda({'text': f"✅ Approvata: la unirà {chi} alla prossima revisione."})
     print(time.strftime('%d/%m %H:%M'), 'decisione', i, it['tipo'], it['ai'], scelta)
 
 def testo_admin(msg):
@@ -127,6 +147,7 @@ def main():
                     try: gestisci(d, up['callback_query'])
                     except Exception as e: print('Voto non gestito:', type(e).__name__, e)
             if r.get('result'): salva(d)
+            unioni_in_sospeso()
         except Exception as e:
             print('Collegamento a Telegram:', type(e).__name__); time.sleep(15)
 
