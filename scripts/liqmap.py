@@ -8,8 +8,24 @@ import time, threading
 
 def copertura(m):
     """Frase breve sulla copertura, da mettere accanto ai numeri della mappa (anche nei messaggi Telegram)."""
-    c = (m or {}).get('coverage')
-    return f"circa il {round(100*c)}% delle posizioni aperte su Hyperliquid" if c else 'una parte non misurata delle posizioni aperte su Hyperliquid'
+    m = m or {}; c, q = m.get('coverage'), m.get('market_share')
+    t = f"circa il {round(100*c)}% delle posizioni aperte su Hyperliquid" if c else 'una parte non misurata delle posizioni aperte su Hyperliquid'
+    if c and q: t += f", cioè circa il {it_pct(100*c*q)}% di quelle dei grandi exchange letti"
+    elif m.get('market_errore'): t += ' (quota sul resto del mercato non letta)'
+    return t
+
+def it_pct(x): return (f'{x:.1f}' if x < 10 else f'{x:.0f}').replace('.', ',')
+
+def mercato(get, oi_hl):
+    """Posizioni aperte in BTC sui perpetui BTC-USDT dei grandi exchange (API pubbliche gratuite), per dire quanto pesa Hyperliquid.
+    Se uno non risponde si salta e si scrive quale: la quota è calcolata solo su quelli letti."""
+    oi, mancano = {'Hyperliquid': oi_hl}, []
+    for nome, f in (('Binance', lambda: float(get('https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT')['openInterest'])),
+                    ('Bybit', lambda: float(get('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=5min&limit=1')['result']['list'][0]['openInterest'])),
+                    ('OKX', lambda: float(get('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP')['data'][0]['oiCcy']))):
+        try: oi[nome] = f()
+        except Exception as e: mancano.append(f'{nome} ({type(e).__name__})')
+    return {k: round(v, 1) for k, v in oi.items()}, mancano
 
 LB = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard'
 INFO = 'https://api.hyperliquid.xyz/info'
@@ -51,7 +67,13 @@ def build(get, price, oi_total, step_pct=1.0, span_pct=30, budget_s=330):
         c = [l for l in levels if (l[1] <= price if below else l[0] >= price) and abs((l[0]+l[1])/2/price-1) <= .15 and l[2 if side == 'long' else 3] > 0]
         return max(c, key=lambda l: l[2 if side == 'long' else 3]) if c else None
     tot_long = sum(l[2] for l in levels if l[1] <= price); tot_short = sum(l[3] for l in levels if l[0] >= price)
-    return {'at': time.strftime('%Y-%m-%dT%H:%M:00Z', time.gmtime()), 'price': price, 'accounts': asked, 'positions': len(pos),
+    try:
+        oi_mkt, mancano = mercato(get, oi_total) if oi_total else ({}, ['Hyperliquid'])
+        share = round(oi_total/sum(oi_mkt.values()), 3) if oi_total and len(oi_mkt) > 1 else None
+        merr = ('non letti: ' + ', '.join(mancano)) if mancano else None
+    except Exception as e: oi_mkt, share, merr = {}, None, f'{type(e).__name__}: {e}'[:200]
+    return {'market_oi': oi_mkt, 'market_share': share, 'market_errore': merr,
+            'at': time.strftime('%Y-%m-%dT%H:%M:00Z', time.gmtime()), 'price': price, 'accounts': asked, 'positions': len(pos),
             'seen_btc': round(seen, 1), 'oi_btc': round(oi_total, 1) if oi_total else None,
             'coverage': round(seen/oi_total/2, 3) if oi_total else None,  # le posizioni aperte contano un lato solo: long = short
             'levels': levels, 'longBelow': round(tot_long, 1), 'shortAbove': round(tot_short, 1),

@@ -76,6 +76,9 @@ def cosa_successo(ch, oi_ch, gt, buy):
     if gt and gt['long_liq'] + gt['short_liq']:
         mil = lambda x: num(x/1e6, 1) + ' mln $'
         extra += f" Liquidati {mil(gt['long_liq'])} di long e {mil(gt['short_liq'])} di short (Gate.io)."
+    if gt:
+        from verifica import testo_okx
+        if testo_okx(gt, lambda x: num(x/1e6, 1) + ' mln $'): extra += ' ' + testo_okx(gt, lambda x: num(x/1e6, 1) + ' mln $')
     return t, s + extra
 
 def lezione(att, v, a, ok, oi_ch, gt, eventi):
