@@ -165,10 +165,14 @@ def sentimento():
 
 def economia_bls(events):
     # FRED non risponde: inflazione dal Bureau of Labor Statistics; i tassi Fed restano quelli dell'ultimo report, con la loro data
-    d = get('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0')['Results']['series'][0]['data']
+    d = [x for x in get('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0')['Results']['series'][0]['data'] if x['period'] != 'M13']  # M13 = media annuale, non un mese
     cur, prev = d[0], next(x for x in d if x['year'] == str(int(d[0]['year'])-1) and x['period'] == d[0]['period'])
     yoy = 100*(float(cur['value'])/float(prev['value'])-1); m = int(cur['period'][1:])
-    old = json.load(open(REPORT)); rows = [r for g in old['groups'] if g['name'] == 'Economia' for r in g['rows'] if r[0] == 'Tassi Fed']
+    old = json.load(open(REPORT)); eco = next((g for g in old['groups'] if g['name'] == 'Economia'), {})
+    # i tassi restano quelli vecchi: lo si dice nella riga, con la data del dato, invece di presentarli come di oggi
+    quando = giorno(date.fromisoformat(eco['at'][:10])) if eco.get('at') else 'un report precedente'
+    # se la riga era già di ripiego tiene la sua data vera (non quella dell'ultimo report); un dato vecchio non vota (neutral)
+    rows = [[r[0], r[1], r[2] if r[2].startswith('Dato del ') else f'Dato del {quando}: FRED non risponde e i tassi non sono stati ricontrollati. ' + r[2].split('. ', 1)[-1], 'neutral'] for r in eco.get('rows', []) if r[0] == 'Tassi Fed']
     rows.append(['Inflazione USA', it(yoy, 1) + '%', f'{MESI[m-1]}, annua (BLS). La Fed punta al 2%: ' + ('se resta alta, i tassi restano alti più a lungo.' if yoy > 3 else 'vicina all’obiettivo, spazio per tassi più bassi.' if yoy < 2.5 else 'non lontana dall’obiettivo.'), 'down' if yoy > 3 else 'up' if yoy < 2.5 else 'neutral'])
     nxt = [datetime.fromisoformat(e['update_at'].replace('Z', '+00:00')) for e in events if e['update_at'] > datetime.now(UTC).isoformat()]
     if nxt: rows.append(['Prossime date', ', '.join(str(x.astimezone(ROME).day) for x in nxt[:3]) + ' ' + MESI[nxt[0].astimezone(ROME).month-1], 'Lavoro, inflazione, decisione Fed. In quei giorni il prezzo si muove di più, in un senso o nell’altro.', 'neutral'])
