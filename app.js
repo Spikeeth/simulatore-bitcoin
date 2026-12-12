@@ -208,7 +208,7 @@ function renderReport() {
   $("r-title").textContent = R.headline; $("r-sum").textContent = sumText(); $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = sumText(); }
   $("groups").replaceChildren(...R.groups.map(g => el("div",{className:stale(g) ? "old" : ""},el("h3",{},g.name,g.name === "On-chain" ? info("onchain","on-chain") : g.name.startsWith("ETF") ? info("etf","un ETF") : "",el("small",{textContent:stamp(g)})),el("dl",{},...g.rows.map(([a,b,c,l]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),l ? el("span",{className:"lean "+l,textContent:LEAN[l]}) : "",el("small",{textContent:c})))))));
   renderBalance();
-  for (const k of ["pro","con","unknown"]) $(k).replaceChildren(...R[k].map(t => el("li",{textContent:t}))); $("sources").textContent = "Fonti: " + R.sources;
+  for (const k of ["pro","con","unknown"]) $(k).replaceChildren(...R[k].map(t => el("li",{textContent:t}))); $("sources").textContent = "Fonti: " + R.sources + (R.errors?.length ? " ⚠️ Non letto o sostituito in questo aggiornamento: " + R.errors.join("; ") + "." : "");
 }
 /* Il banner dipende dal report: promette un orario solo se l'aggiornamento automatico è attivo. */
 function renderAlarm(now = new Date()) {
