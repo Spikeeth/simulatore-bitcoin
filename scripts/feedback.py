@@ -130,6 +130,10 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--invia']:  # --invia <punti|proposta> <claude|codex> <titolo> [repo] [ramo]  (testo su stdin)
         a = sys.argv[2:] + ['', '']; invia(a[0], a[1], a[2], sys.stdin.read(), a[3], a[4])
+    elif sys.argv[1:2] == ['--mie']:  # --mie <claude|codex>: decisioni di Eric rivolte SOLO a quella AI, ancora da gestire
+        d = dec_carica(); print(json.dumps({k: v for k, v in d['items'].items() if v['ai'] == sys.argv[2] and not v['gestito']}, ensure_ascii=False, indent=1))
+    elif sys.argv[1:2] == ['--gestito']:  # --gestito <id>: l'AI ha applicato la decisione
+        d = dec_carica(); d['items'][sys.argv[2]]['gestito'] = True; dec_salva(d); print('ok')
     elif '--riepilogo' in sys.argv:  # tabella dei messaggi con i voti, dal più votato
         d = carica()
         for k, r in sorted(d['messaggi'].items(), key=lambda x: -len(x[1]['voti'])):
