@@ -71,7 +71,10 @@ def decisione(q):
 
 def testo_admin(msg):
     """Il testo scritto dopo "Modifica" (meglio come risposta al messaggio) va alla decisione giusta, quindi a una sola AI."""
-    if not ADMIN or str(msg['chat']['id']) != ADMIN or not msg.get('text'): return
+    if not ADMIN or str(msg['chat']['id']) != ADMIN: return
+    if msg.get('voice') or msg.get('audio'):  # i vocali non si possono ancora trascrivere qui: lo si dice, niente silenzio
+        call('sendMessage', {'chat_id': ADMIN, 'reply_to_message_id': msg['message_id'], 'text': '🎙️ I vocali non riesco ancora a leggerli. Rispondi al messaggio dettando con il microfono della tastiera: diventa testo e lo passo all\'AI giusta.'}); return
+    if not msg.get('text'): return
     d = dec_carica(); rif = (msg.get('reply_to_message') or {}).get('message_id')
     i = next((k for k, v in d['items'].items() if v['msg'] == rif), None) if rif else d.get('attende')
     if not i or i not in d['items']: return
