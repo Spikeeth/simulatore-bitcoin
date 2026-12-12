@@ -11,41 +11,75 @@ import json, os, sys, time, urllib.request
 TOKEN = os.environ['TELEGRAM_CANALE_TOKEN']
 FILE = os.environ.get('FEEDBACK_FILE', os.path.expanduser('~/bots/feedback.json'))
 API = f'https://api.telegram.org/bot{TOKEN}/'
-# Approvazione dei punti della revisione mensile: solo dalla chat privata del proprietario (FEEDBACK_ADMIN).
+# Decisioni di Eric dalla sua chat privata (FEEDBACK_ADMIN): punti delle revisioni mensili e proposte di correzione.
+# Ogni decisione appartiene a UNA sola AI (claude o codex): approvazioni e modifiche vanno solo a lei.
 ADMIN = os.environ.get('FEEDBACK_ADMIN', '')
-REV = os.environ.get('REVISIONE_FILE', os.path.expanduser('~/bots/revisione-approvazione.json'))
-ESITI = {'ok': '✅ Approvati', 'mod': '✏️ Da modificare', 'no': '❌ Non approvati'}
+DEC = os.environ.get('DECISIONI_FILE', os.path.expanduser('~/bots/decisioni.json'))
+ESITI = {'ok': '✅ Approvato', 'mod': '✏️ Da modificare', 'no': '❌ Non approvato'}
+NOMI = {'claude': 'Claude', 'codex': 'Codex'}
+SIM = os.path.expanduser('~/bots/simulatore-bitcoin')
 
-def revisione(q):
-    """Pulsanti Approva / Modifica / Non approva sotto l'elenco dei punti della revisione."""
-    m = q['message']
-    if not ADMIN or str(m['chat']['id']) != ADMIN or str(q['from']['id']) != ADMIN:
-        call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': 'Solo il proprietario può decidere.'}); return
-    scelta = q['data'][4:]
-    try: rv = json.load(open(REV))
-    except Exception: rv = {}
-    rv.update(stato=scelta, quando=time.strftime('%Y-%m-%dT%H:%M'), messaggio=m['message_id'], attende_testo=scelta == 'mod')
-    if scelta != 'mod': rv['modifiche'] = rv.get('modifiche', '') if scelta == 'ok' else ''
-    json.dump(rv, open(REV, 'w'), ensure_ascii=False, indent=1)
-    call('editMessageReplyMarkup', {'chat_id': m['chat']['id'], 'message_id': m['message_id'], 'reply_markup': {'inline_keyboard': [[{'text': ESITI[scelta] + ' — cambia', 'callback_data': 'rev:ok' if scelta != 'ok' else 'rev:no'}]]} if False else revtastiera(scelta)})
-    call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': ESITI[scelta]})
-    if scelta == 'mod': call('sendMessage', {'chat_id': ADMIN, 'text': '✏️ Scrivi qui sotto, in un messaggio, cosa vuoi cambiare nei punti (aggiungere, togliere, controllare meglio). Lo passo a Claude e a Codex.'})
-    print(time.strftime('%d/%m %H:%M'), 'revisione:', scelta)
+def dec_carica():
+    try: return json.load(open(DEC))
+    except Exception: return {'items': {}, 'attende': None}
 
-def revtastiera(scelta=None):
-    b = lambda k, t: {'text': ('● ' if scelta == k else '') + t, 'callback_data': 'rev:' + k}
+def dec_salva(d):
+    tmp = DEC + '.tmp'; json.dump(d, open(tmp, 'w'), ensure_ascii=False, indent=1); os.replace(tmp, DEC)
+
+def dec_tastiera(i, scelta=None):
+    b = lambda k, t: {'text': ('● ' if scelta == k else '') + t, 'callback_data': f'dec:{i}:{k}'}
     return {'inline_keyboard': [[b('ok', '✅ Approva'), b('mod', '✏️ Modifica'), b('no', '❌ Non approva')]]}
 
+def invia(tipo, ai, titolo, testo, repo='', branch=''):
+    """Manda a Eric una decisione da prendere (punti della revisione o proposta di correzione) e la registra."""
+    d = dec_carica(); i = time.strftime('%y%m%d%H%M%S')
+    testa = f"{'🔎 Punti della revisione' if tipo == 'punti' else '🛠️ Proposta di correzione'} di {NOMI.get(ai, ai)}: {titolo}"
+    if repo and branch: testa += f"\n📂 {repo} · ramo {branch}"
+    r = call('sendMessage', {'chat_id': ADMIN, 'text': (testa + '\n\n' + testo.strip())[:4000], 'reply_markup': dec_tastiera(i)})
+    d['items'][i] = {'tipo': tipo, 'ai': ai, 'titolo': titolo, 'repo': repo, 'branch': branch, 'stato': 'in attesa',
+                     'modifiche': '', 'msg': r['result']['message_id'], 'quando': time.strftime('%Y-%m-%dT%H:%M'), 'gestito': False}
+    dec_salva(d); print(i)
+
+def unisci(it):
+    """Approvata una correzione del simulatore: il server la unisce su main da solo (ha la chiave in scrittura)."""
+    import subprocess
+    cmd = f"cd {SIM} && git fetch -q origin {it['branch']} && git pull -q --rebase origin main && git merge -q --no-ff -m 'Correzione approvata da Eric: {it['titolo'][:60]}' FETCH_HEAD && git push -q origin main"
+    r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
+    return r.returncode == 0, (r.stderr or r.stdout)[-300:]
+
+def decisione(q):
+    m = q['message']; _, i, scelta = q['data'].split(':')
+    if not ADMIN or str(m['chat']['id']) != ADMIN or str(q['from']['id']) != ADMIN:
+        call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': 'Solo il proprietario può decidere.'}); return
+    d = dec_carica(); it = d['items'].get(i)
+    if not it: call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': 'Decisione non trovata.'}); return
+    it.update(stato=scelta, deciso=time.strftime('%Y-%m-%dT%H:%M'))
+    if scelta == 'no': it['gestito'] = True
+    d['attende'] = i if scelta == 'mod' else (None if d.get('attende') == i else d.get('attende'))
+    dec_salva(d)
+    call('editMessageReplyMarkup', {'chat_id': ADMIN, 'message_id': m['message_id'], 'reply_markup': dec_tastiera(i, scelta)})
+    call('answerCallbackQuery', {'callback_query_id': q['id'], 'text': ESITI[scelta]})
+    chi = NOMI.get(it['ai'], it['ai'])
+    if scelta == 'mod':
+        call('sendMessage', {'chat_id': ADMIN, 'text': f"✏️ Scrivi cosa cambiare rispondendo a quel messaggio (o qui sotto). Lo passo solo a {chi}."})
+    elif scelta == 'ok' and it['tipo'] == 'proposta' and it['repo'].endswith('simulatore-bitcoin') and it['branch']:
+        ok, err = unisci(it); it['gestito'] = ok; d = dec_carica(); d['items'][i] = it; dec_salva(d)
+        call('sendMessage', {'chat_id': ADMIN, 'text': '✅ Correzione unita su main e già attiva.' if ok else f'⚠️ Non sono riuscito a unirla da solo: lo farà il PC alla prossima accensione. ({err[:150]})'})
+    elif scelta == 'ok' and it['tipo'] == 'proposta':
+        call('sendMessage', {'chat_id': ADMIN, 'text': '✅ Approvata: il PC la unirà alla prossima accensione.'})
+    print(time.strftime('%d/%m %H:%M'), 'decisione', i, it['tipo'], it['ai'], scelta)
+
 def testo_admin(msg):
-    """Il messaggio scritto dopo "Modifica" diventa la nota per la revisione."""
+    """Il testo scritto dopo "Modifica" (meglio come risposta al messaggio) va alla decisione giusta, quindi a una sola AI."""
     if not ADMIN or str(msg['chat']['id']) != ADMIN or not msg.get('text'): return
-    try: rv = json.load(open(REV))
-    except Exception: return
-    if not rv.get('attende_testo'): return
-    rv['modifiche'] = (rv.get('modifiche', '') + '\n' + msg['text']).strip(); rv['attende_testo'] = False
-    json.dump(rv, open(REV, 'w'), ensure_ascii=False, indent=1)
-    call('sendMessage', {'chat_id': ADMIN, 'text': '👍 Modifica salvata: Claude e Codex la useranno nella prossima revisione.'})
-    print(time.strftime('%d/%m %H:%M'), 'revisione: modifica ricevuta')
+    d = dec_carica(); rif = (msg.get('reply_to_message') or {}).get('message_id')
+    i = next((k for k, v in d['items'].items() if v['msg'] == rif), None) if rif else d.get('attende')
+    if not i or i not in d['items']: return
+    it = d['items'][i]; it['modifiche'] = (it.get('modifiche', '') + '\n' + msg['text']).strip(); it['stato'] = 'mod'; it['gestito'] = False
+    if d.get('attende') == i: d['attende'] = None
+    dec_salva(d)
+    call('sendMessage', {'chat_id': ADMIN, 'reply_to_message_id': msg['message_id'], 'text': f"👍 Modifica salvata e passata solo a {NOMI.get(it['ai'], it['ai'])}."})
+    print(time.strftime('%d/%m %H:%M'), 'modifica per', it['ai'], i)
 
 def call(method, body):
     req = urllib.request.Request(API + method, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
@@ -63,7 +97,7 @@ def salva(d):
     tmp = FILE + '.tmp'; json.dump(d, open(tmp, 'w'), ensure_ascii=False); os.replace(tmp, FILE)
 
 def gestisci(d, q):
-    if q.get('data', '').startswith('rev:') and 'message' in q: return revisione(q)
+    if q.get('data', '').startswith('dec:') and 'message' in q: return decisione(q)
     if not q.get('data', '').startswith('fb:') or 'message' not in q: return
     m = q['message']; chiave = f"{m['chat']['id']}:{m['message_id']}"
     rec = d['messaggi'].setdefault(chiave, {'titolo': (m.get('text') or '').split('\n')[0][:120], 'data': m.get('date'), 'voti': {}})
@@ -94,7 +128,9 @@ def main():
             print('Collegamento a Telegram:', type(e).__name__); time.sleep(15)
 
 if __name__ == '__main__':
-    if '--riepilogo' in sys.argv:  # tabella dei messaggi con i voti, dal più votato
+    if sys.argv[1:2] == ['--invia']:  # --invia <punti|proposta> <claude|codex> <titolo> [repo] [ramo]  (testo su stdin)
+        a = sys.argv[2:] + ['', '']; invia(a[0], a[1], a[2], sys.stdin.read(), a[3], a[4])
+    elif '--riepilogo' in sys.argv:  # tabella dei messaggi con i voti, dal più votato
         d = carica()
         for k, r in sorted(d['messaggi'].items(), key=lambda x: -len(x[1]['voti'])):
             u = sum(v == 'u' for v in r['voti'].values()); print(f"👍{u:3} 👎{len(r['voti'])-u:3}  {r['titolo']}")
