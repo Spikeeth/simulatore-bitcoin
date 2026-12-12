@@ -3,7 +3,8 @@ solo quando succede qualcosa di grosso. Gira sul server di casa (Redmi 9), non s
 
 Scatta per: notizia economica in arrivo (30 minuti prima) e appena uscita (20 minuti dopo), movimento brusco
 del prezzo, liquidazioni a catena, leva che esplode o funding estremo, volatilità attesa che schizza.
-Le soglie sono state scelte sugli ultimi 90 giorni (vedi SOGLIE): circa 2-4 allarmi a settimana in tutto.
+Le soglie sono state scelte sugli ultimi 90 giorni (vedi SOGLIE). Ricontato il 12/12/2026 su 90 giorni di candele Binance
+a 5 minuti con le regole di questo file: il solo allarme prezzo scatta circa 4 volte a settimana (15 e 60 minuti insieme).
 Per non fare spam: ogni tipo di allarme al massimo una volta ogni 2 ore, e non più di 5 allarmi al giorno.
 Non sono consigli finanziari.
 """
@@ -18,8 +19,8 @@ from genera_report import get, telegram, usd, it, EVENTS, REPORT  # stesse funzi
 ROME = ZoneInfo('Europe/Rome')
 STATO = os.environ.get('CALDO_STATO', os.path.join(HERE, 'caldo_stato.json'))
 SOGLIE = {
-    'prezzo15': 2.0,     # % di escursione in 15 minuti (90 giorni: ~1,6 volte a settimana)
-    'prezzo60': 3.0,     # % di escursione in 1 ora (~1,7 a settimana)
+    'prezzo15': 2.0,     # % di escursione in 15 minuti (90 giorni fino al 12/12/2026: ~3,3 volte a settimana)
+    'prezzo60': 3.0,     # % di escursione in 1 ora (~3,3 a settimana; insieme alla soglia dei 15 minuti ~4,1)
     'liq': 8e6,          # $ liquidati in un'ora su Gate.io da una parte sola (oltre il 98° percentile)
     'oi60': 4.0,         # % di variazione delle posizioni aperte su Hyperliquid in un'ora
     'fund_alto': 5e-5,   # funding all'ora: 0,005% = euforia forte al rialzo
@@ -58,9 +59,10 @@ def controlla(st, now):
     except Exception as e: print('Hyperliquid:', e)
     try:
         g = get('https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=1')[-1]
-        lo, sh = float(g.get('long_liq_usd', 0)), float(g.get('short_liq_usd', 0))
+        # stessi campi di verifica.gate (prima i nuovi "_new"); se Gate.io li toglie tutti, errore visibile nel log invece di 0 in silenzio
+        lo, sh = (float(g[k + '_new'] if k + '_new' in g else g[k]) for k in ('long_liq_usd', 'short_liq_usd'))
         for lato, v in (('long', lo), ('short', sh)):
-            if v >= SOGLIE['liq']: out.append(('liq', f"Liquidazioni a catena dei {lato}", [f"{it(v/1e6, 1)} milioni $ di {lato} chiusi forzatamente nell’ultima ora su Gate.io (di solito meno di 0,1)."]))
+            if v >= SOGLIE['liq']: out.append(('liq', f"Liquidazioni a catena dei {lato}", [f"{it(v/1e6, 1)} milioni $ di {lato} chiusi forzatamente nell’ultima ora su Gate.io."]))
     except Exception as e: print('Gate.io:', e)
     try:
         dv = get('https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=60&start_timestamp=%d&end_timestamp=%d' % ((now.timestamp()-4000)*1000, now.timestamp()*1000))['result']['data']
