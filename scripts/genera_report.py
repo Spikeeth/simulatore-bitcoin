@@ -55,7 +55,7 @@ def bitcoin():
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
     if price > tp: tp, td = price, days[-1][0]
     try: d1 = float(get('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT')['priceChangePercent'])
-    except Exception: d1 = 100*(price/prev-1)
+    except Exception as e: d1 = 100*(price/prev-1); AVVISI.append(f'Binance 24 ore non letto ({type(e).__name__}): variazione calcolata dalla chiusura di ieri')
     wd = drops[worst]
     rows = [['Prezzo', usd(price), sign(d1, 1) + '% in 24 ore. ' + ('Nel breve il prezzo sale.' if d1 > 2 else 'Nel breve il prezzo scende.' if d1 < -2 else 'Poco mosso rispetto a ieri.'), 'up' if d1 > 2 else 'down' if d1 < -2 else 'neutral'],
             ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
@@ -93,6 +93,7 @@ def leva(state):
     return dict(fund=fund, change=change, rows=rows, oi_hist=dict(hist))
 
 FRED_DOWN = []
+AVVISI = []  # ripieghi e dati non letti: finiscono in r['errors'] (pagina) e nei problemi delle fonti, mai in silenzio
 def funding_history():
     now = datetime.now(UTC); start = int((now-timedelta(days=365)).timestamp()*1000); rows = []
     while start < now.timestamp()*1000 and len(rows) < 9000:
@@ -124,7 +125,8 @@ def yahoo(sym):
 
 def borsa():
     try: return _borsa(fred)
-    except Exception:
+    except Exception as e:
+        AVVISI.append(f'FRED non risponde ({type(e).__name__}): Borsa e titoli di Stato presi da Yahoo Finance')
         return _borsa(lambda sid, start: yahoo({'SP500': '%5EGSPC', 'NASDAQCOM': '%5EIXIC', 'DGS10': '%5ETNX'}[sid]))
 
 def _borsa(src):
@@ -140,7 +142,9 @@ def _borsa(src):
 def economia(events):
     start = (date.today()-timedelta(days=450)).isoformat()
     try: lo, hi, cpi = fred('DFEDTARL', start), fred('DFEDTARU', start), fred('CPIAUCSL', start)
-    except Exception: return economia_bls(events)
+    except Exception as e:
+        AVVISI.append(f'FRED non risponde ({type(e).__name__}): inflazione dal BLS, tassi Fed dal report precedente')
+        return economia_bls(events)
     moved = hi[-1][1]-hi[-60][1] if len(hi) > 60 else 0
     yoy = 100*(cpi[-1][1]/cpi[-13][1]-1); m = date.fromisoformat(cpi[-1][0])
     nxt = [datetime.fromisoformat(e['update_at'].replace('Z', '+00:00')) for e in events if e['update_at'] > datetime.now(UTC).isoformat()]
@@ -156,11 +160,11 @@ def sentimento():
     try:
         c = get('https://stablecoins.llama.fi/stablecoincharts/all'); now_, old_ = c[-1]['totalCirculatingUSD']['peggedUSD'], c[-31]['totalCirculatingUSD']['peggedUSD']; ch = 100*(now_/old_-1)
         rows.append(['Stablecoin in circolazione', it(now_/1e9) + ' miliardi\u00a0$', sign(ch, 1) + '% in un mese. Sono dollari digitali pronti a comprare crypto: ' + ('se crescono, c’è più liquidità in arrivo.' if ch > 1 else 'se calano, la liquidità esce.' if ch < -1 else 'quasi fermi.'), 'up' if ch > 1 else 'down' if ch < -1 else 'neutral'])
-    except Exception: pass
+    except Exception as e: AVVISI.append(f'Stablecoin (DefiLlama) non lette: {type(e).__name__}: {e}'[:200])
     try:
         d = fred('DTWEXBGS', (date.today()-timedelta(days=45)).isoformat()); ch = 100*(d[-1][1]/d[0][1]-1)
         rows.append(['Forza del dollaro', sign(ch, 1) + '%', 'Variazione in sei settimane. ' + ('Quando il dollaro si rafforza, di solito Bitcoin soffre.' if ch > 1 else 'Un dollaro più debole di solito aiuta Bitcoin.' if ch < -1 else 'Quasi fermo.'), 'down' if ch > 1 else 'up' if ch < -1 else 'neutral'])
-    except Exception: pass
+    except Exception as e: AVVISI.append(f'Forza del dollaro (FRED) non letta: {type(e).__name__}: {e}'[:200])
     return dict(rows=rows)
 
 def economia_bls(events):
@@ -185,7 +189,9 @@ def build(force=False):
     for key, fn in (('funding', funding_history), ('eurusd', eurusd)):
         try: r[key] = fn()
         except Exception as e: errors.append(f'{key}: {e}')
-    if 'Bitcoin' not in got: sys.exit('Prezzo non disponibile, report non aggiornato: ' + '; '.join(errors))
+    if 'Bitcoin' not in got:
+        import problemi; problemi.esito('report: prezzo Bitcoin', '; '.join(errors), chi='report Bitcoin')
+        sys.exit('Prezzo non disponibile, report non aggiornato: ' + '; '.join(errors))
     b = got['Bitcoin']; r.update(price=b['price'], series=b['series'], drops=b['drops'], worstDay=b['worstDay'], updated=now.strftime('%Y-%m-%dT%H:%M:00Z'))
     stamp = {'Bitcoin': r['updated'], 'Leva nel mercato': r['updated'], 'On-chain': got.get('On-chain', {}).get('at'),
              'Borsa americana': got.get('Borsa americana', {}).get('at'), 'Economia': now.date().isoformat(), 'Umore e liquidità': now.date().isoformat()}
@@ -233,7 +239,7 @@ def build(force=False):
     try:
         import verifica
         try: dv = get('https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&start_timestamp=%d&end_timestamp=%d' % ((now.timestamp()-86400)*1000, now.timestamp()*1000))['result']['data'][-1][4]
-        except Exception: dv = None
+        except Exception as e: dv = None; AVVISI.append(f'Deribit DVOL non letto ({type(e).__name__}): fasce calcolate con la volatilità degli ultimi 30 giorni')
         hist = json.load(open(HISTORY))['p']; lv = got.get('Leva nel mercato', {})
         try: gt = verifica.gate(get)
         except Exception as e: gt = None; errors.append(f'Gate.io: {e}')
@@ -243,6 +249,15 @@ def build(force=False):
         except Exception as e: errors.append(f'mappa liquidazioni: {e}')
         r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'))
     except Exception as e: errors.append(f'verifica: {e}')
+    errors += AVVISI
+    yb, bl = any('presi da Yahoo' in a for a in AVVISI), any('inflazione dal BLS' in a for a in AVVISI)
+    if yb or bl:  # la riga delle fonti dice da dove vengono davvero i numeri di oggi
+        r['sources'] = r['sources'].replace('Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed).', 'FRED (St. Louis Fed) non rispondeva: ' + ('Borsa e titoli di Stato da Yahoo Finance' if yb else 'Borsa FRED') + ', ' + ('inflazione dal BLS e tassi Fed del report precedente' if bl else 'tassi e inflazione FRED') + ', dollaro FRED se letto.')
+    import problemi  # ogni sezione: letta bene o no, e il proprietario lo sa (messaggio privato dopo 2 fallimenti di fila)
+    for f in ('Bitcoin', 'On-chain', 'Leva nel mercato', 'Borsa americana', 'Umore e liquidità', 'Economia', 'funding', 'eurusd', 'Gate.io', 'mappa liquidazioni', 'verifica'):
+        problemi.esito('report: ' + f, next((x for x in errors if x.startswith(f + ':')), None), chi='report Bitcoin')
+    for k in ('Binance 24 ore', 'FRED non risponde', 'Stablecoin (DefiLlama)', 'Forza del dollaro (FRED)', 'Deribit DVOL'):
+        problemi.esito('report: ' + k, next((a for a in AVVISI if a.startswith(k)), None), chi='report Bitcoin')
     r['auto'] = True; r['dailyAt'] = '07:00'; r['errors'] = errors
     json.dump(r, open(REPORT, 'w'), ensure_ascii=False, indent=1)
     state['last'] = r['updated']; json.dump(state, open(STATE, 'w'), indent=1)
