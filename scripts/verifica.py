@@ -120,7 +120,36 @@ def gate(get):
     """Liquidazioni e conti long/short dell'ultimo giorno da Gate.io (perpetuo BTC_USDT), ora per ora."""
     g = get('https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=24')
     lo = sum(float(x.get('long_liq_usd_new', x.get('long_liq_usd', 0))) for x in g); sh = sum(float(x.get('short_liq_usd_new', x.get('short_liq_usd', 0))) for x in g)
-    return {'long_liq': round(lo), 'short_liq': round(sh), 'lsr': round(float(g[-1]['lsr_account']), 3)}
+    out = {'long_liq': round(lo), 'short_liq': round(sh), 'lsr': round(float(g[-1]['lsr_account']), 3)}
+    try: out['okx'] = okx(get)
+    except Exception as e: out['okx_errore'] = f'{type(e).__name__}: {e}'[:200]  # si scrive nel messaggio: OKX non letto
+    return out
+
+def okx(get, ore=24, pagine=30):
+    """Liquidazioni vere dell'ultimo giorno sul perpetuo BTC-USDT di OKX (API pubblica gratuita, ordine per ordine).
+    OKX ne restituisce 100 per pagina: se non bastano a coprire tutte le ore, 'ore' dice quante ne sono state lette davvero."""
+    import time
+    ct = float(get('https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=BTC-USDT-SWAP')['data'][0]['ctVal'])  # BTC per contratto, dalla fonte
+    ora = time.time()*1000; inizio = ora - ore*3600*1000; tot = {'long': 0.0, 'short': 0.0}; dopo, vecchio = '', ora
+    for _ in range(pagine):
+        d = get('https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100' + dopo)
+        if d.get('code') != '0': raise RuntimeError(f"OKX risponde {d.get('code')}: {d.get('msg')}")
+        det = d['data'][0]['details'] if d.get('data') else []
+        if not det: break
+        for x in det:
+            t = int(x['ts']); vecchio = min(vecchio, t)
+            if t >= inizio: tot[x['posSide']] = tot.get(x['posSide'], 0.0) + float(x['sz'])*ct*float(x['bkPx'])
+        if vecchio < inizio: break
+        dopo = '&after=%d' % vecchio
+    return {'long_liq': round(tot['long']), 'short_liq': round(tot['short']), 'ore': round((ora-max(vecchio, inizio))/3.6e6, 1)}
+
+def testo_okx(gt, mil):
+    """Frase sulle liquidazioni di OKX, oppure che OKX non è stato letto (mai in silenzio)."""
+    if 'okx' in gt:
+        o = gt['okx']; quanto = 'nelle ultime 24 ore' if o['ore'] >= 23.5 else f"nelle ultime {num(o['ore'], 1)} ore (OKX non dà di più)"
+        return f"OKX {quanto}: {mil(o['long_liq'])} di long e {mil(o['short_liq'])} di short."
+    if 'okx_errore' in gt: return f"Liquidazioni di OKX non lette ({gt['okx_errore']})."
+    return ''
 
 def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None):
     data = load(); closes = dict(hist)
@@ -132,6 +161,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None)
     if gt:
         tot = gt['long_liq'] + gt['short_liq']; mil = lambda x: f'{x/1e6:.1f} milioni $'.replace('.', ',') if x >= 1e6 else f'{x/1e3:.0f} mila $'
         if tot: rev.append(f"Liquidazioni nelle ultime 24 ore su Gate.io: {mil(gt['long_liq'])} di long e {mil(gt['short_liq'])} di short" + (': hanno pagato soprattutto i long.' if gt['long_liq'] > 2.3*gt['short_liq'] else ': hanno pagato soprattutto gli short.' if gt['short_liq'] > 2.3*gt['long_liq'] else '.'))
+        if testo_okx(gt, mil): rev.append(testo_okx(gt, mil))
         old = [d for d in sorted(data.get('crowd', {})) if d < today]; prev = data['crowd'][old[-1]] if old else None
         if prev is not None: rev.append(f"Conti long ogni conto short (Gate.io): ieri {num(prev, 2)}, oggi {num(gt['lsr'], 2)}.")
         data.setdefault('crowd', {})[today] = gt['lsr']; data['crowd'] = dict(sorted(data['crowd'].items())[-90:])
