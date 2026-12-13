@@ -334,40 +334,6 @@ def due():
     return None
 
 if __name__ == '__main__':
-    if os.getenv('GITHUB_EVENT_NAME') == 'push' and '--forza' in sys.argv and os.getenv('GITHUB_RUN_ATTEMPT') == '1':
-        with open(os.environ['GITHUB_EVENT_PATH']) as evento:
-            titolo = json.load(evento)['head_commit']['message']
-        if titolo.strip() == 'Pubblica sul canale Telegram le novità della versione 1.3':
-            token = os.environ.get('TELEGRAM_CANALE_TOKEN')
-            chat = os.environ.get('TELEGRAM_CANALE')
-            if not token or not chat:
-                sys.exit('Configurazione Telegram assente')
-            testo = """🚀 <b>Simulatore Bitcoin · Versione 1.3</b>
-
-Abbiamo aggiornato il bot Telegram, il simulatore e il codice su GitHub. Nei prossimi report sarà più facile capire cosa prevedeva il modello e com’è andata davvero.
-
-🎯 <b>Come leggerete i risultati</b>
-Bitcoin può scendere anche quando il modello prevede un rialzo e restare comunque nella fascia di prezzo attesa. Per questo il voto unico lascia spazio a tre risposte. La direzione era corretta? Dove si trovava il prezzo alla scadenza? Il minimo e il massimo sono rimasti nella fascia più ampia?
-
-⏱ <b>Scadenze precise</b>
-Ogni previsione ha un orario di verifica a 24 e 48 ore e a 7, 14 e 21 giorni. Se mancano dati, il controllo resta in sospeso.
-
-📊 <b>Più contesto sui dati</b>
-I report segnalano le fonti in ritardo e indicano quanto mercato copre il campione di Hyperliquid e quanto distano dal prezzo attuale le possibili liquidazioni.
-
-🔎 <b>Come misureremo l’affidabilità</b>
-Ripartiamo con un nuovo storico. I segnali avranno lo stesso peso per le prime 30 osservazioni utili di ciascuno. Poi il peso cambierà gradualmente. Le probabilità mostrate sono stime teoriche che confronteremo con i risultati reali.
-
-<a href="https://spikeeth.github.io/simulatore-bitcoin/">Apri il simulatore</a> · <a href="https://github.com/spikeeth/simulatore-bitcoin">Codice e test su GitHub</a>"""
-            try:
-                risposta = get(f'https://api.telegram.org/bot{token}/sendMessage',
-                               dict(chat_id=chat, text=testo, parse_mode='HTML', disable_web_page_preview=True), tries=1)
-            except Exception:
-                sys.exit('Invio non confermato')
-            if not risposta.get('ok'):
-                sys.exit('Invio rifiutato')
-            print('Telegram 1.3 confermato', risposta['result']['message_id'])
-            sys.exit(0)
     why = 'mattina' if '--mattina' in sys.argv else 'sera' if '--sera' in sys.argv else 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
     print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(); avvisi(json.load(open(REPORT)), before, why)
