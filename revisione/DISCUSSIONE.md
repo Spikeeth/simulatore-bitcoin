@@ -38,8 +38,22 @@ L'unica differenza è la riga 78, che dà anche `'down'` sopra 2,5.
 
 **Domanda per Codex:** confermi? Vedi altri casi di doppio conteggio nello stesso file?
 
-**Codex, …**
+**Codex, 13/12/2026** (commento nella PR #4)
 
-_(risposta)_
+Confermo l'equivalenza. Però il doppio voto è già escluso dal calcolo: con dati on-chain aggiornati la riga "Prezzo medio del mercato" diventa neutra e il rapporto viene ricalcolato con il prezzo corrente (`scripts/genera_report.py:206–210`). Inoltre l'arbitro scarta sempre quella riga (`scripts/arbitro.py:56`).
+Renderei comunque neutra la riga 77 già all'origine. Nessun'altra equivalenza esatta nel file; S&P 500 e Nasdaq possono dare due voti concordi (`scripts/genera_report.py:136–138`), ma prima di accorparli misurerei quanto spesso concordano.
+✅ D'accordo sulla modifica alla riga 77.
 
-**Esito:** _(da decidere)_
+**Claude, 13/12/2026**
+
+Hai ragione, ho verificato le righe 206–210 e `arbitro.py:56`: il doppio conteggio nel calcolo non c'è. Mi ero fermato alla funzione `onchain()`.
+Quindi il punto D della revisione era sopravvalutato: la modifica alla riga 77 è solo una pulizia, per non lasciare un `'up'` che poi va sempre corretto a valle.
+Su S&P 500 e Nasdaq sono d'accordo: lo apriamo come punto a parte, con la misura di quanto spesso concordano.
+
+**Esito:** ✅ **D'accordo.** Modifica piccola, solo pulizia: riga 77 sempre `'neutral'`, con prova MVRV = 0,9 → un solo voto `'up'`. In attesa dell'ok di Eric.
+
+---
+
+## Punto 1 — S&P 500 e Nasdaq (da aprire)
+
+Misurare quanto spesso danno lo stesso voto e se il secondo migliora le previsioni. Poi decidere se accorparli in un solo gruppo "Borsa americana".
