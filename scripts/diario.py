@@ -65,18 +65,15 @@ def ultime24(get, da):
     return {'o': float(k[0][1]), 'h': max(float(x[2]) for x in k), 'l': min(float(x[3]) for x in k), 'c': float(k[-1][4]), 'buy': 100*buy/vol if vol else 50}
 
 def cosa_successo(ch, oi_ch, gt, buy):
-    if ch < -SOGLIA_MOSSA:
-        if oi_ch is not None and oi_ch >= 1: t, s = 'SHORT', 'prezzo giù e posizioni aperte in aumento: sono entrati nuovi short.'
-        else: t, s = 'SHORT', 'prezzo giù con posizioni aperte in calo: la discesa è venuta soprattutto da long chiusi o liquidati.'
-    elif ch > SOGLIA_MOSSA:
-        if oi_ch is not None and oi_ch >= 1: t, s = 'LONG', 'prezzo su e posizioni aperte in aumento: sono entrati nuovi long.'
-        else: t, s = 'LONG', 'prezzo su con posizioni aperte in calo: la salita è venuta soprattutto da short chiusi o liquidati (short squeeze).'
-    else: t, s = 'LATERALE', 'nessuna delle due parti ha preso il controllo.'
-    extra = f" Acquisti aggressivi {num(buy)}% degli scambi su Binance" + (' (compratori più decisi).' if buy > 52 else ' (venditori più decisi).' if buy < 48 else ' (equilibrio).')
+    t = {'ribasso': 'SHORT', 'rialzo': 'LONG', 'laterale': 'LATERALE'}[dir_vera(ch)]
+    frasi = []
+    if oi_ch is not None:
+        frasi.append(f"Variazione delle posizioni aperte tra le ultime due rilevazioni: {num(oi_ch, 1, True)}%.")
+    frasi.append(f"Su Binance gli acquirenti hanno avviato il {num(buy)}% degli scambi per volume e i venditori il {num(100-buy)}%.")
     if gt and gt['long_liq'] + gt['short_liq']:
         mil = lambda x: num(x/1e6, 1) + ' mln $'
-        extra += f" Liquidati {mil(gt['long_liq'])} di long e {mil(gt['short_liq'])} di short (Gate.io)."
-    return t, s + extra
+        frasi.append(f"Su Gate.io sono state chiuse forzatamente posizioni al rialzo (long) per {mil(gt['long_liq'])} e al ribasso (short) per {mil(gt['short_liq'])}.")
+    return t, '\n'.join(frasi)
 
 def lezione(att, v, a, ok, oi_ch, gt, eventi):
     """Perché è andata diversamente, solo con dati misurati, e cosa cambia nei pesi."""
@@ -85,10 +82,10 @@ def lezione(att, v, a, ok, oi_ch, gt, eventi):
     else:
         cause = []
         if oi_ch is not None and abs(oi_ch) >= 2: cause.append(f"posizioni con leva {'in aumento' if oi_ch > 0 else 'in calo'} del {num(abs(oi_ch), 1)}%")
-        if gt and gt['long_liq'] > 2*gt['short_liq'] and v == 'ribasso': cause.append('liquidazioni a catena dei long')
+        if gt and gt['long_liq'] > 2*gt['short_liq'] and v == 'ribasso': cause.append('prevalenza di liquidazioni dei long')
         if gt and gt['short_liq'] > 2*gt['long_liq'] and v == 'rialzo': cause.append('liquidazioni a catena degli short')
         if eventi: cause.append('evento: ' + ', '.join(eventi))
-        frase = f"atteso {a}, è stato {v}" + (': ' + '; '.join(cause) + '.' if cause else ': nessuna causa chiara nei dati letti.')
+        frase = "la direzione prevista non si è confermata" + ('. Tra i dati del periodo troviamo ' + ', '.join(cause) + '.' if cause else ': nessuna causa chiara nei dati letti.')
     out = frase
     if sb: out += ' Hanno sbagliato: ' + ', '.join(sb[:4]) + ' → contano di meno.'
     if gi and a != v: out += ' Avevano ragione: ' + ', '.join(gi[:3]) + ' → contano di più.'
@@ -131,20 +128,25 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
     da = min(da, now - timedelta(hours=3))  # almeno qualche candela oraria
     try: g24 = ultime24(get, da)
     except Exception: g24 = None
-    righe = []
+    titolo = '🌙 Aggiornamento serale' if sera else '☀️ Aggiornamento del mattino'
+    righe = [f"<b>{titolo} · Bitcoin a {usd(P)}</b>"]
     if g24:
         ch = 100*(g24['c']/g24['o']-1)
-        righe.append(f"{'🌙 <b>Aggiornamento serale — ' if sera else '📊 <b>'}Bitcoin {usd(P)} ({num(ch, 1, True)}% {'da stamattina' if sera and att else 'in 24 ore'})</b>")
-        righe.append(f"Escursione: {usd(g24['l'])} → {usd(g24['h'])} ({num(100*(g24['h']/g24['l']-1), 1)}%)")
-    else: righe.append(f"{'🌙 <b>Aggiornamento serale — ' if sera else '📊 <b>'}Bitcoin {usd(P)}</b>")
+        periodo = 'da stamattina' if sera and att else 'dall’ultimo report mattutino' if att else 'nelle ultime 24 ore'
+        righe.append(f"Variazione su Binance {periodo}: {num(ch, 1, True)}%.")
+        righe.append(f"Minimo {usd(g24['l'])} · Massimo {usd(g24['h'])} · Differenza {num(100*(g24['h']/g24['l']-1), 1)}%")
     esito = None
     if att and g24:
         sc, chv, a, vv = voto(att, g24['o'], g24['h'], g24['l'], g24['c'])
         ok = {n: (s > 0) == (chv > 0) for n, s in att['segnali'].items() if abs(chv) > SOGLIA_MOSSA}
         b = att['band1']
-        righe.append(f"\n🎯 <b>{'Aspettative di stamattina: finora rispettate' if sera else 'Aspettative di ieri: rispettate'} al {sc}%</b>")
-        righe.append(f"Attese: {a}, metà dei casi fra {r100(b[1])} e {r100(b[3])}. {'Finora è' if sera else 'È stato'} {vv}: {'ora' if sera else 'chiusura'} {usd(g24['c'])}"
-                     + (', dentro la fascia.' if b[1] <= g24['c'] <= b[3] else ', fuori dalla fascia centrale ma dentro i casi estremi.' if b[0] <= g24['c'] <= b[4] else ', fuori anche dai casi estremi.'))
+        attesa = {'rialzo': 'un rialzo', 'ribasso': 'un ribasso', 'laterale': 'un prezzo stabile'}[a]
+        andamento = {'rialzo': 'è salito', 'ribasso': 'è sceso', 'laterale': 'è rimasto pressoché stabile'}[vv]
+        fascia = 'dentro la' if b[1] <= g24['c'] <= b[3] else 'al di fuori della'
+        righe.append(f"\n🎯 <b>Verifica della previsione {'di stamattina' if sera else 'del ' + datetime.fromisoformat(ieri).strftime('%d/%m')}</b>")
+        righe.append(f"Il modello prevedeva {attesa}. Su Binance il prezzo {andamento}.")
+        righe.append(f"Per la verifica usiamo la quotazione di Binance, {usd(g24['c'])}. Il valore è {fascia} fascia prevista, tra {r100(b[1])} e {r100(b[3])}.")
+        righe.append(f"Punteggio{' provvisorio' if sera else ''} <b>{sc}/100</b>. Contano la direzione (40 punti), il prezzo finale (30) e l’intervallo tra minimo e massimo (30).")
         if not sera:
             try: qs, quando = shock(get, da)
             except Exception: qs, quando = 0, None
@@ -156,7 +158,8 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
     elif not sera: righe.append('\n🎯 <b>Aspettative</b>: primo giorno del diario, il confronto parte da domani.')
     if g24:
         t, s = cosa_successo(100*(g24['c']/g24['o']-1), oi_ch, gt, g24['buy'])
-        righe.append(f"\n{'📈' if t == 'LONG' else '📉' if t == 'SHORT' else '↔️'} <b>Cosa è successo: {'mercato ' + t if t != 'LATERALE' else 'mercato laterale'}</b>\n" + s[0].upper() + s[1:])
+        titolo = {'LONG': '📈 Prezzo in rialzo', 'SHORT': '📉 Prezzo in calo', 'LATERALE': '↔️ Prezzo stabile'}[t]
+        righe.append(f"\n<b>{titolo}</b>\n{s}")
     if esito:  # il voto di ieri entra nei pesi prima di calcolare le aspettative di oggi
         d['esiti'] = [e for e in d['esiti'] if e['date'] != ieri] + [esito]; d['esiti'] = d['esiti'][-120:]
     tilt = pendenza(d, sg); dd = dir_attesa(tilt)
@@ -167,43 +170,53 @@ def report_mattino(r, get, gate=None, oi_hist=None, eventi_ieri=(), salva=True, 
                 import notte; t = notte.riassunto()
                 if t: righe.append(t)
             except Exception as e: righe.append(f"\n🌙 <b>La notte</b>: riassunto non disponibile ({type(e).__name__}).")
-        righe.append('\n🔮 <b>Prossimi 2 giorni</b>')
-        righe.append(f"Metà dei casi fra {r100(b2[1])} e {r100(b2[3])}. Rialzo oltre {r100(b2[3])} (1 caso su 4, fino a {r100(b2[4])}), ribasso sotto {r100(b2[1])} (1 su 4, fino a {r100(b2[0])}).")
-        righe.append('I segnali pesati pendono ' + ('al rialzo.' if dd == 'rialzo' else 'al ribasso.' if dd == 'ribasso' else 'da nessuna parte: più probabile un mercato laterale.'))
+        righe.append('\n🔮 <b>Quanto potrebbe valere Bitcoin tra due giorni?</b>')
+        righe.append(f"Secondo il modello, c’è il 50% di probabilità che il prezzo sia tra {r100(b2[1])} e {r100(b2[3])}, il 25% che sia più basso e il 25% che sia più alto.")
+        righe.append(f"La fascia più ampia, da {r100(b2[0])} a {r100(b2[4])}, copre circa il 90% degli scenari.")
+        righe.append('Considerando il peso di ciascun indicatore, ' + ('non emerge una direzione chiara.' if dd == 'laterale' else f'prevalgono i segnali di {dd}.'))
     dati = []
     lv = next((g for g in r.get('groups', []) if g['name'] == 'Leva nel mercato'), None)
     if lv:
         for row in lv['rows']:
             if row[0].startswith('Funding'):
-                dati.append(f"Funding {row[1]} all’ora: " + ('chi scommette al rialzo paga chi scommette al ribasso' if not row[1].startswith('−') else 'chi scommette al ribasso paga chi scommette al rialzo'))
+                tasso = row[1]
+                verso = 'chi punta sul ribasso paga chi punta sul rialzo' if tasso.startswith(('−', '-')) else 'chi punta sul rialzo paga chi punta sul ribasso'
+                if not tasso.strip('−-+0,.% '): verso = 'il tasso è vicino a zero'
+                dati.append(f"Tasso di finanziamento orario (funding) {tasso}. {verso.capitalize()}.")
     um = next((g for g in r.get('groups', []) if g['name'].startswith('Umore')), None)
-    if um: dati += [f"Paura e avidità {row[1]} (0 = paura estrema, 100 = euforia)" for row in um['rows'] if 'paura' in row[0].lower()]
+    if um: dati += [f"Indice di paura e avidità {row[1]} (0 = paura estrema, 100 = euforia)" for row in um['rows'] if 'paura' in row[0].lower()]
     if gt:
         q = gt['lsr']
-        dati.append(f"Ci sono più conti in long che in short: {num(q, 2)} long per ogni short (Gate.io)" if q >= 1.05 else
-                    f"Ci sono più conti in short che in long: {num(1/q, 2)} short per ogni long (Gate.io)" if q <= .95 else
-                    f"Conti in long e in short quasi alla pari: {num(q, 2)} long per ogni short (Gate.io)")
+        dati.append(f"Su Gate.io, per ogni 100 conti che puntano sul ribasso, circa {num(q*100)} puntano sul rialzo.")
     bl, bs = m.get('bigLong'), m.get('bigShort')
     prec = d.get('mappa_prec') or {}
     stabile = lambda l, k: bool(prec.get(k)) and abs((l[0]+l[1])/2/((prec[k][0]+prec[k][1])/2)-1) < .01
     for l, k, lato, btc in ((bl, 'bigLong', 'long', 2), (bs, 'bigShort', 'short', 3)):
         if not l: continue
         mid = (l[0]+l[1])/2; mln = l[btc]*mid/1e6
-        dati.append(f"{lato.capitalize()} liquidabili intorno a {r100(mid)}: circa {num(mln, 0 if mln >= 10 else 1)} mln $ fra i conti letti su Hyperliquid (allo stato attuale"
-                    + (', già presenti al report precedente' if stabile(l, k) else ', gruppo nuovo dal report precedente' if prec.get(k) else '') + ')')
+        confronto = ''
+        if prec.get(k):
+            confronto = ' Il livello è simile al precedente.' if stabile(l, k) else ' Il livello è cambiato rispetto al report precedente.'
+        direzione = 'al rialzo' if lato == 'long' else 'al ribasso'
+        dati.append(f"Intorno a {r100(mid)}, sui conti monitorati su Hyperliquid potrebbero essere liquidate posizioni {direzione} per circa {num(mln, 0 if mln >= 10 else 1)} mln $." + confronto)
     d['mappa_prec'] = {'bigLong': bl, 'bigShort': bs}
     if r.get('extra'): dati.append('Prossimo evento: ' + r['extra'][0]['why'])
     if dati: righe.append('\n📌 <b>Dati utili</b>\n' + '\n'.join('• ' + x for x in dati))
     if len(band) > 2:
-        ing = [f"{r100(b2[1])} (bordo basso della fascia)"] + ([f"{r100((bl[0]+bl[1])/2)} (gruppo di long da liquidare)"] if bl and (bl[0]+bl[1])/2 < P else [])
-        usc = [f"{r100(b2[3])} (bordo alto della fascia)"] + ([f"{r100((bs[0]+bs[1])/2)} (gruppo di short da liquidare)"] if bs and (bs[0]+bs[1])/2 > P else [])
-        righe.append('\n🎚️ <b>Livelli</b> (non sono consigli)\nPossibili ingressi:\n' + '\n'.join('• ' + x for x in ing) + '\nPer chi è già dentro, possibili uscite:\n' + '\n'.join('• ' + x for x in usc))
+        livelli = [f"• {r100(b2[1])} e {r100(b2[3])} delimitano la fascia centrale prevista."]
+        for zona, lato in ((bl, 'long'), (bs, 'short')):
+            if zona:
+                prezzo = (zona[0]+zona[1])/2
+                if (lato == 'long' and prezzo < P) or (lato == 'short' and prezzo > P):
+                    livelli.append(f"• A {r100(prezzo)} potrebbero scattare liquidazioni di posizioni {lato}.")
+        righe.append('\n🎚️ <b>Livelli da osservare</b>\n' + '\n'.join(livelli))
     n = len(d['esiti'])
     if n:
         media = sum(e['voto'] for e in d['esiti'][-FINESTRA:])/min(n, FINESTRA)
         tipi = [e.get('tipo') for e in d['esiti'][-FINESTRA:] if e.get('tipo') and e.get('tipo') != 'giusta']
         mem = (' Errori recenti: ' + ', '.join(f"{tipi.count(t)} {t}" for t in ('prevedibile', 'imprevedibile', 'dato mancante') if tipi.count(t)) + '.') if tipi else ''
-        righe.append(f"\n<i>Diario: {n} giorn{'o' if n == 1 else 'i'} confrontat{'o' if n == 1 else 'i'}, voto medio {num(media)}%." + mem + (' Ancora pochi per fidarsi dei pesi.' if n < 20 else '') + '</i>')
+        periodo = 'su una sola previsione' if n == 1 else f'sulle ultime {min(n, FINESTRA)} previsioni'
+        righe.append(f"\n<i>Punteggio medio {periodo}: {num(media)}/100." + mem + (' È ancora presto per valutare l’affidabilità del modello.' if n < 20 else '') + '</i>')
     if sera: return '\n'.join(righe)
     d['attese'][oggi] = {'at': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'p0': P, 'band1': band[1] if len(band) > 1 else [P]*5,
                         'band2': band[2] if len(band) > 2 else [P]*5, 'tilt': round(tilt, 3), 'segnali': sg}
