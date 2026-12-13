@@ -206,6 +206,7 @@ def build(force=False):
     if 'On-chain' in got:
         r['realized'] = got['On-chain']['realized']
         for row in groups['On-chain']['rows']:  # il rapporto si calcola con il prezzo di adesso, non con quello di ieri
+            if row[0] == 'Prezzo medio del mercato': row[3] = 'neutral'
             if row[0] == 'Prezzo diviso media': m = r['price']/r['realized']; row[1] = it(m, 2); row[3] = 'up' if m < 1 else 'down' if m > 2.5 else 'neutral'
     P, M = r['price'], r['realized']; gap = 100*(1-P/M)
     if P < M:
@@ -241,6 +242,8 @@ def build(force=False):
     r['sources'] = 'Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.'
     r['extra'] = [{'at': e['update_at'], 'why': e['why']} for e in events if e['update_at'] > now.isoformat()]
     try:
+        r.pop("verifica", None)
+        r.pop("liqmap", None)
         import verifica
         try: dv = get('https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&start_timestamp=%d&end_timestamp=%d' % ((now.timestamp()-86400)*1000, now.timestamp()*1000))['result']['data'][-1][4]
         except Exception as e: dv = None; AVVISI.append(f'Deribit DVOL non letto ({type(e).__name__}): fasce calcolate con la volatilità degli ultimi 30 giorni')
@@ -251,8 +254,10 @@ def build(force=False):
             import liqmap
             r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
         except Exception as e: errors.append(f'mappa liquidazioni: {e}')
-        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'))
+        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv)
     except Exception as e: errors.append(f'verifica: {e}')
+    if (r.get('verifica') or {}).get('vecchie'):
+        errors.append('Fonti escluse dai segnali per ritardo — ' + ', '.join(r['verifica']['vecchie']))
     errors += AVVISI
     yb, bl = any('presi da Yahoo' in a for a in AVVISI), any('inflazione dal BLS' in a for a in AVVISI)
     if yb or bl:  # la riga delle fonti dice da dove vengono davvero i numeri di oggi

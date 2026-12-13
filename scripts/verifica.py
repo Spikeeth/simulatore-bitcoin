@@ -1,18 +1,13 @@
-"""Proiezioni a breve del prezzo e loro verifica il giorno dopo.
-
-Ogni report salva un ventaglio di 4.000 percorsi possibili per le prossime 3 settimane
-(pezzi di 3 giorni dei movimenti veri di Bitcoin dal 2022, senza tendenza, portati alla volatilità
-attesa di oggi). Ai report successivi confronta il ventaglio con le chiusure vere:
-se il prezzo esce dalla fascia "9 su 10" più spesso di 1 volta su 10, allarga i ventagli futuri (k),
-se non ci esce quasi mai, li stringe. Scrive anche cosa è successo nelle ultime 24 ore.
-"""
+"""Proiezioni e archivio delle verifiche UTC."""
+import arbitro
+from datetime import datetime, UTC
 import json, math, os, random
 from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, 'previsioni.json')
 QS = (.05, .25, .5, .75, .95)
-HORIZONS = (1, 7, 14, 21)
+HORIZONS = arbitro.ORIZZONTI
 # Base: volatilità attesa di Deribit (DVOL). Verificato sullo storico dal 2023 (circa 715 casi per orizzonte):
 # di quanto va allargata (o stretta) la fascia esterna perché contenga davvero 9 casi su 10, e quella interna perché ne contenga metà.
 # Le code di Bitcoin sono più pesanti del centro: fuori si allarga, dentro si stringe.
@@ -20,7 +15,7 @@ K90_0 = {'1': .97, '7': .96, '14': 1.08, '21': 1.24}
 K50_0 = {'1': 1.07, '7': .88, '14': .86, '21': .82}
 
 def k_at(kh, d):
-    hs = [1, 7, 14, 21]
+    hs = HORIZONS if "2" in kh else (1, 7, 14, 21)
     if d <= 1: return kh['1']
     for a, b in zip(hs, hs[1:]):
         if d <= b: return kh[str(a)] + (kh[str(b)]-kh[str(a)])*(d-a)/(b-a)
@@ -59,27 +54,15 @@ def load():
     if os.path.exists(FILE): return json.load(open(FILE))
     return {'k90': dict(K90_0), 'k50': dict(K50_0), 'items': [], 'checks': []}
 
-def check(data, closes):
-    """Confronta le proiezioni passate con le chiusure vere. Il giorno h è la chiusura del giorno (data + h - 1)."""
-    done = {(c['date'], c['h']) for c in data['checks']}
-    for it in data['items']:
-        d0 = date.fromisoformat(it['date'])
-        for h in HORIZONS:
-            day = (d0 + timedelta(days=h-1)).isoformat()
-            if (it['date'], h) in done or day not in closes or day == max(closes): continue  # l'ultima chiusura del giorno in corso non è definitiva
-            b, a = it['band'][h], closes[day]
-            data['checks'].append({'date': it['date'], 'h': h, 'actual': a, 'in50': b[1] <= a <= b[3], 'in90': b[0] <= a <= b[4],
-                                   'side': 'su' if a > b[4] else 'giù' if a < b[0] else ''})
-    data['checks'] = data['checks'][-400:]
-
 def calibrate(data):
     """Ritocca le due fasce di ogni orizzonte al massimo una volta al giorno, guardando gli ultimi 60 controlli."""
     k90 = data.setdefault('k90', dict(K90_0)); k50 = data.setdefault('k50', dict(K50_0)); out = {}
     for h in HORIZONS:
         rec = [c for c in data['checks'] if c['h'] == h][-60:]
-        if len(rec) < 10: continue
+        if len(rec) < 30: continue
         c90 = sum(c['in90'] for c in rec)/len(rec); c50 = sum(c['in50'] for c in rec)/len(rec); out[h] = {'n': len(rec), 'cov90': round(c90, 3), 'cov50': round(c50, 3)}
-        if data.get('calibrated') != date.today().isoformat():
+        if data.setdefault("ultimo_controllo", {}).get(str(h)) != rec[-1]["fine"] and data.get("calibrated") != date.today().isoformat():
+            data["ultimo_controllo"][str(h)] = rec[-1]["fine"]
             h_ = str(h)
             k90[h_] = round(min(2.0, max(.7, k90[h_]*(1.04 if c90 < .85 else .97 if c90 > .95 else 1))), 3)
             k50[h_] = round(min(2.0, max(.5, k50[h_]*(1.04 if c50 < .42 else .97 if c50 > .58 else 1))), 3)
@@ -95,12 +78,8 @@ def fmt(n): return num(n) + ' $'
 def review(data, ohlc, oi_hist, fund_now, events):
     """Racconta cosa è successo dall'ultima proiezione di ieri: dentro o fuori il ventaglio e perché, solo con dati misurati."""
     if not ohlc or len(ohlc) < 2: return []
-    y = ohlc[-2]; yd = y['d']; item = next((i for i in data['items'] if i['date'] == yd), None)
+    y = ohlc[-2]
     out = []
-    if item:
-        b = item['band'][1]; a = y['c']
-        where = 'dentro la fascia di metà dei percorsi' if b[1] <= a <= b[3] else 'dentro la fascia 9 su 10' if b[0] <= a <= b[4] else ('sopra' if a > b[4] else 'sotto') + ' tutto il ventaglio: un movimento più grande del normale'
-        out.append(f'Ieri la proiezione a 1 giorno diceva metà dei percorsi fra {fmt(b[1])} e {fmt(b[3])}, 9 su 10 fra {fmt(b[0])} e {fmt(b[4])}. La chiusura è stata {fmt(a)}: {where}.')
     mv = 100*(y['c']/y['o']-1); rg = 100*(y['h']/y['l']-1)
     out.append(f'Nella giornata il prezzo è andato da {fmt(y["o"])} a {fmt(y["c"])} ({num(mv, 1, True)}%), con un massimo di {fmt(y["h"])} e un minimo di {fmt(y["l"])}: escursione del {num(rg, 1)}%.')
     ks = sorted(oi_hist)
@@ -112,7 +91,7 @@ def review(data, ohlc, oi_hist, fund_now, events):
         out.append(f'Posizioni aperte su Hyperliquid: da {num(o0)} a {num(o1)} BTC ({num(dc, 1, True)}%).' + why)
     if 'fund' in data and fund_now is not None:
         f0 = data['fund']; out.append(f'Funding all’ora: da {num(100*f0, 4)}% a {num(100*fund_now, 4)}%.' + (' Ha cambiato segno.' if (f0 < 0) != (fund_now < 0) else ''))
-    ev = [e['why'] for e in events if e.get('update_at', '')[:10] == yd]
+    ev = [e['why'] for e in events if e.get('update_at', '')[:10] == y['d']]
     if ev: out.append('Ieri c’era: ' + ', '.join(ev) + '.')
     return out
 
@@ -122,10 +101,16 @@ def gate(get):
     lo = sum(float(x.get('long_liq_usd_new', x.get('long_liq_usd', 0))) for x in g); sh = sum(float(x.get('short_liq_usd_new', x.get('short_liq_usd', 0))) for x in g)
     return {'long_liq': round(lo), 'short_liq': round(sh), 'lsr': round(float(g[-1]['lsr_account']), 3)}
 
-def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None):
-    data = load(); closes = dict(hist)
-    check(data, closes); stats = calibrate(data)
-    data.setdefault('k90', dict(K90_0)); data.setdefault('k50', dict(K50_0)); data.pop('k', None); data.pop('kh', None)
+def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, get, salva=True):
+    data = load()
+    if data.get('version') != 2:
+        data = dict(version=2, archivio_precedente=data, items=[], checks=[],
+                    k90=dict(K90_0), k50=dict(K50_0))
+        for key in ('k50', 'k90'):
+            data[key]['2'] = k_at(data[key], 2)
+    arbitro.verifica(data, datetime.now(UTC), get)
+    data['checks'].sort(key=lambda c: c['fine'])
+    stats = calibrate(data)
     sig = dvol/100/math.sqrt(365) if dvol else realized_sig(hist)
     band = widen(project(hist, p0, sig, seed=int(p0)), data['k90'], data['k50'])
     rev = review(data, ohlc, oi_hist, fund, events)
@@ -142,12 +127,22 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt=None, lm=None)
             l = old_map.get(key)
             if l: rev.append(f"Ieri il gruppo più grande di {side} da liquidare su Hyperliquid era fra {fmt(l[0])} e {fmt(l[1])} ({num(l[2] if side == 'long' else l[3])} BTC fra i conti letti): il prezzo " + ('ci è arrivato.' if hit(l) else 'non ci è arrivato.'))
     if lm: data['map'] = {k: lm.get(k) for k in ('at', 'price', 'bigLong', 'bigShort', 'longBelow', 'shortAbove')}
-    data['items'] = [i for i in data['items'] if i['date'] != today] + [{'date': today, 'p0': p0, 'sig': round(sig, 5), 'band': band}]
-    data['items'] = data['items'][-40:]
+    ora = datetime.now(UTC).replace(second=0, microsecond=0)
+    at = ora.isoformat()
+    nuova = dict(at=at, date=ora.date().isoformat(), p0=p0, sig=sig, band=band,
+                 scadenze={str(h): (ora+timedelta(days=h)).isoformat() for h in HORIZONS},
+                 **arbitro.previsione(report, ora, data['checks']))
+    if not data['items'] or data['items'][-1]['at'] != at:
+        data['items'].append(nuova)
+    corrente = data['items'][-1]
+    ultime = {str(c['h']): c for c in data['checks']}
     if fund is not None: data['fund'] = fund
-    json.dump(data, open(FILE, 'w'), separators=(',', ':'))
+    if salva:
+        with open(FILE + '.tmp', 'w') as f:
+            json.dump(data, f, separators=(',', ':'))
+        os.replace(FILE + '.tmp', FILE)
     by_h = {}
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': band, 'date': today}
+    return {'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}

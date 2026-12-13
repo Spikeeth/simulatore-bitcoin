@@ -574,7 +574,7 @@ function project(p0, days=21, n=4000) {
   const mean = r.reduce((a,b) => a+b,0)/r.length, sd = Math.sqrt(r.reduce((a,b) => a+(b-mean)**2,0)/r.length), z = r.map(x => (x-mean)/sd);
   const last30 = r.slice(-30), dvol = LIVE.dvol ?? R.verifica?.dvol, sig = dvol ? dvol/100/Math.sqrt(365) : Math.sqrt(last30.reduce((a,b) => a+b*b,0)/last30.length);
   const K90 = R.verifica?.k90 ?? {1:.97,7:.96,14:1.08,21:1.24}, K50 = R.verifica?.k50 ?? {1:1.07,7:.88,14:.86,21:.82};
-  const kAt = (K,d) => { const hs = [1,7,14,21]; if (d <= 1) return K[1]; for (let i = 0; i < 3; i++) if (d <= hs[i+1]) return K[hs[i]]+(K[hs[i+1]]-K[hs[i]])*(d-hs[i])/(hs[i+1]-hs[i]); return K[21]; };
+  const kAt = (K,d) => { const hs = K[2] ? [1,2,7,14,21] : [1,7,14,21]; if (d <= 1) return K[1]; for (let i = 0; i < hs.length-1; i++) if (d <= hs[i+1]) return K[hs[i]]+(K[hs[i+1]]-K[hs[i]])*(d-hs[i])/(hs[i+1]-hs[i]); return K[21]; };
   const rand = rng(Math.round(p0)), paths = []; for (let j = 0; j < n; j++) { let lp = 0; const P = new Float64Array(days+1); P[0] = p0; let mn = p0, mx = p0;
     for (let d = 1; d <= days;) { const s = Math.floor(rand()*(z.length-3)); for (let b = 0; b < 3 && d <= days; b++, d++) { lp += z[s+b]*sig-sig*sig/2; P[d] = p0*Math.exp(lp); mn = Math.min(mn,P[d]); mx = Math.max(mx,P[d]); } }
     paths.push({P,mn,mx}); }
