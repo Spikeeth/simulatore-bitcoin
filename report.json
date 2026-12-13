@@ -1,16 +1,12 @@
 {
- "updated": "2026-12-12T20:34:00Z",
- "price": 47821,
- "realized": 51039,
+ "updated": "2026-12-13T05:52:00Z",
+ "price": 48451,
+ "realized": 50932,
  "worstDay": {
   "pct": 20.5,
   "date": "2026-12-04"
  },
  "series": [
-  [
-   "2026-10-10",
-   82988
-  ],
   [
    "2026-10-11",
    83773
@@ -261,24 +257,28 @@
   ],
   [
    "2026-12-12",
-   47821
+   47625
+  ],
+  [
+   "2026-12-13",
+   48451
   ]
  ],
- "headline": "Bitcoin vale il 6% in meno di quanto il mercato lo ha pagato in media",
- "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 51.039 $. Oggi vale 47.821 $, il 6% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
+ "headline": "Bitcoin vale il 5% in meno di quanto il mercato lo ha pagato in media",
+ "summary": "Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media 50.932 $. Oggi vale 48.451 $, il 5% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "47.821 $",
-     "+2,7% in 24 ore. Nel breve il prezzo sale.",
-     "up"
+     "48.451 $",
+     "+1,9% in 24 ore. Poco mosso rispetto a ieri.",
+     "neutral"
     ],
     [
      "Dal massimo",
-     "−62%",
+     "−61%",
      "124.824 $, 6 ottobre 2025. Dice quanto è lontano il record, non dove andrà.",
      "neutral"
     ],
@@ -295,7 +295,7 @@
      "down"
     ]
    ],
-   "at": "2026-12-12T20:34:00Z",
+   "at": "2026-12-13T05:52:00Z",
    "fast": true
   },
   {
@@ -303,24 +303,24 @@
    "rows": [
     [
      "Prezzo medio del mercato",
-     "51.039 $",
+     "50.932 $",
      "Quanto hanno pagato in media, tutti insieme, i possessori di Bitcoin. Il prezzo è sotto: in passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
      "up"
     ],
     [
      "Prezzo diviso media",
-     "0,94",
+     "0,95",
      "Sotto 1 il mercato è in perdita e di solito c’è paura. Sopra 2,5 in passato c’era euforia, spesso vicino ai massimi.",
      "up"
     ],
     [
      "Giorni di fila sotto la media",
-     "8",
+     "9",
      "Da quanti giorni il prezzo resta sotto la media pagata dal mercato. Non indica una direzione.",
      "neutral"
     ]
    ],
-   "at": "2026-12-11",
+   "at": "2026-12-12",
    "fast": false
   },
   {
@@ -328,18 +328,18 @@
    "rows": [
     [
      "Posizioni aperte su Hyperliquid",
-     "45.406 BTC",
+     "45.204 BTC",
      "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
     [
      "Funding, all’ora",
-     "0,0010%",
+     "0,0013%",
      "È quanto si pagano a vicenda chi scommette al rialzo e chi al ribasso. Positivo: pagano quelli al rialzo. Basso: né euforia né panico.",
      "neutral"
     ]
    ],
-   "at": "2026-12-12T20:34:00Z",
+   "at": "2026-12-13T05:52:00Z",
    "fast": true
   },
   {
@@ -392,8 +392,8 @@
     [
      "Tassi Fed",
      "4,00–4,25%",
-     "alzati di 0,25 il 9 dicembre. La Fed ha appena alzato i tassi: il denaro costa di più e chi investe rischia meno.",
-     "down"
+     "Dato del 12 dicembre: FRED non risponde e i tassi non sono stati ricontrollati. La Fed ha appena alzato i tassi: il denaro costa di più e chi investe rischia meno.",
+     "neutral"
     ],
     [
      "Inflazione USA",
@@ -408,7 +408,7 @@
      "neutral"
     ]
    ],
-   "at": "2026-12-12",
+   "at": "2026-12-13",
    "fast": false
   },
   {
@@ -423,11 +423,11 @@
     [
      "Stablecoin in circolazione",
      "281 miliardi $",
-     "−2,4% in un mese. Sono dollari digitali pronti a comprare crypto: se calano, la liquidità esce.",
+     "−2,0% in un mese. Sono dollari digitali pronti a comprare crypto: se calano, la liquidità esce.",
      "down"
     ]
    ],
-   "at": "2026-12-12",
+   "at": "2026-12-13",
    "fast": false
   }
  ],
@@ -447,7 +447,7 @@
  ],
  "levels": [
   {
-   "price": 45950,
+   "price": 45850,
    "ratio": 0.9,
    "why": "10% sotto la media del mercato",
    "after": [
@@ -460,7 +460,7 @@
    "low": -39
   },
   {
-   "price": 43400,
+   "price": 43300,
    "ratio": 0.85,
    "why": "15% sotto la media del mercato",
    "after": [
@@ -472,7 +472,7 @@
    "low": -33
   },
   {
-   "price": 40850,
+   "price": 40750,
    "ratio": 0.8,
    "why": "20% sotto la media del mercato",
    "after": [
@@ -483,7 +483,7 @@
    "low": -22
   },
   {
-   "price": 38300,
+   "price": 38200,
    "ratio": 0.75,
    "why": "25% sotto la media, dove si fermò il ribasso del 2022",
    "after": [
@@ -493,7 +493,7 @@
    "low": -22
   },
   {
-   "price": 35200,
+   "price": 35150,
    "ratio": 0.69,
    "why": "31% sotto la media, dove si fermò il ribasso del 2018",
    "after": [
@@ -502,11 +502,10 @@
    "low": 0
   }
  ],
- "sources": "Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.",
+ "sources": "Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. FRED (St. Louis Fed) non rispondeva: Borsa e titoli di Stato da Yahoo Finance, inflazione dal BLS e tassi Fed del report precedente, dollaro FRED se letto. Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.",
  "dailyAt": "07:00",
  "auto": true,
  "drops": [
-  5.4,
   7.3,
   3.3,
   2.2,
@@ -535,7 +534,8 @@
   1.1,
   7.4,
   2.7,
-  0.0
+  0.0,
+  0.1
  ],
  "extra": [
   {
@@ -551,11 +551,15 @@
    "why": "la decisione della Fed"
   }
  ],
- "errors": [],
+ "errors": [
+  "FRED non risponde (TimeoutError): Borsa e titoli di Stato presi da Yahoo Finance",
+  "Forza del dollaro (FRED) non letta: RuntimeError: FRED non risponde",
+  "FRED non risponde (RuntimeError): inflazione dal BLS, tassi Fed dal report precedente"
+ ],
  "funding": {
-  "now": 8.166e-06,
-  "avg": 6.560388162100457e-06,
-  "worst": 1.1161224861111112e-05,
+  "now": 1.25e-05,
+  "avg": 6.556579337899544e-06,
+  "worst": 1.1159580694444444e-05,
   "hours": 8760
  },
  "eurusd": {
@@ -564,346 +568,262 @@
   "source": "BCE"
  },
  "liqmap": {
-  "at": "2026-12-12T20:40:00Z",
-  "price": 47821,
-  "accounts": 1635,
-  "positions": 319,
-  "seen_btc": 23528.4,
-  "oi_btc": 45405.9,
-  "coverage": 0.259,
+  "at": "2026-12-13T05:58:00Z",
+  "price": 48451,
+  "accounts": 1323,
+  "positions": 238,
+  "seen_btc": 22812.7,
+  "oi_btc": 45204.3,
+  "coverage": 0.252,
   "levels": [
    [
-    33236,
-    33714,
-    1498.24,
-    0.0
-   ],
-   [
-    33714,
-    34192,
+    33673,
+    34158,
     334.64,
     0.0
    ],
    [
-    34192,
-    34670,
-    1144.43,
+    34158,
+    34642,
+    1164.78,
     0.0
    ],
    [
-    34670,
-    35148,
+    34642,
+    35127,
     200.73,
     0.0
    ],
    [
-    35148,
-    35627,
-    4.0,
-    0.0
-   ],
-   [
-    35627,
-    36105,
-    20.35,
-    0.0
-   ],
-   [
-    36105,
-    36583,
+    36096,
+    36581,
     275.63,
     0.0
    ],
    [
-    36583,
-    37061,
+    36581,
+    37065,
     470.32,
     0.0
    ],
    [
-    37061,
-    37539,
-    20.32,
+    37550,
+    38034,
+    202.75,
     0.0
    ],
    [
-    37539,
-    38018,
-    417.13,
+    38034,
+    38519,
+    120.79,
     0.0
    ],
    [
-    38018,
-    38496,
-    2.75,
-    0.0
-   ],
-   [
-    38496,
-    38974,
+    38519,
+    39003,
     31.43,
     0.0
    ],
    [
-    38974,
-    39452,
-    2.0,
+    39003,
+    39488,
+    1.55,
     0.0
    ],
    [
-    39452,
-    39931,
-    503.34,
+    39488,
+    39972,
+    500.0,
     0.0
    ],
    [
-    40409,
-    40887,
-    6.37,
-    0.0
-   ],
-   [
-    41365,
-    41843,
+    41426,
+    41910,
     90.84,
     0.0
    ],
    [
-    41843,
-    42322,
-    30.0,
+    42395,
+    42879,
+    57.71,
     0.0
    ],
    [
-    42322,
-    42800,
-    58.16,
+    43364,
+    43848,
+    7.69,
     0.0
    ],
    [
-    43278,
-    43756,
-    15.41,
+    43848,
+    44333,
+    6.78,
     0.0
    ],
    [
-    43756,
-    44234,
-    0.17,
+    44333,
+    44817,
+    850.9,
     0.0
    ],
    [
-    44234,
-    44713,
-    23.2,
+    45302,
+    45786,
+    67.36,
     0.0
    ],
    [
-    44713,
-    45191,
-    850.83,
+    45786,
+    46271,
+    131.71,
     0.0
    ],
    [
-    45191,
-    45669,
-    139.07,
+    46271,
+    46755,
+    1887.03,
     0.0
    ],
    [
-    45669,
-    46147,
-    375.57,
+    46755,
+    47240,
+    214.51,
     0.0
    ],
    [
-    46147,
-    46625,
-    1585.21,
+    47724,
+    48209,
+    9.79,
     0.0
    ],
    [
-    46625,
-    47104,
-    0.1,
-    0.0
-   ],
-   [
-    47104,
-    47582,
-    9.93,
-    0.0
-   ],
-   [
-    47582,
-    48060,
-    4.64,
-    0.0
-   ],
-   [
-    48060,
-    48538,
+    48693,
+    49178,
     0.0,
-    69.41
+    99.42
    ],
    [
-    48538,
-    49017,
+    49178,
+    49662,
     0.0,
-    159.82
+    48.4
    ],
    [
-    49017,
-    49495,
+    49662,
+    50147,
     0.0,
-    10.04
+    6.5
    ],
    [
-    49495,
-    49973,
+    50147,
+    50631,
     0.0,
-    75.02
+    116.68
    ],
    [
-    49973,
-    50451,
+    50631,
+    51116,
     0.0,
-    21.31
+    14.4
    ],
    [
-    50451,
-    50929,
+    52085,
+    52569,
     0.0,
-    45.38
+    3.5
    ],
    [
-    50929,
-    51408,
+    52569,
+    53054,
     0.0,
-    30.13
+    12.5
    ],
    [
-    51408,
-    51886,
+    53538,
+    54023,
     0.0,
-    63.68
+    15.0
    ],
    [
-    51886,
-    52364,
+    54023,
+    54507,
     0.0,
-    84.91
+    21.05
    ],
    [
-    52364,
-    52842,
+    54507,
+    54992,
     0.0,
-    116.31
+    41.94
    ],
    [
-    52842,
-    53320,
+    54992,
+    55476,
     0.0,
-    5.21
+    215.48
    ],
    [
-    53320,
-    53799,
+    56445,
+    56930,
     0.0,
-    61.0
+    10.0
    ],
    [
-    54277,
-    54755,
+    56930,
+    57414,
     0.0,
-    5.0
+    1369.27
    ],
    [
-    54755,
-    55233,
+    57414,
+    57899,
     0.0,
-    237.0
+    2.0
    ],
    [
-    56190,
-    56668,
+    57899,
+    58383,
     0.0,
-    14.91
+    1.56
    ],
    [
-    56668,
-    57146,
+    58383,
+    58868,
     0.0,
-    1083.83
+    1282.51
    ],
    [
-    57146,
-    57624,
+    59352,
+    59837,
     0.0,
-    1.05
+    295.97
    ],
    [
-    57624,
-    58103,
-    0.0,
-    261.43
-   ],
-   [
-    58103,
-    58581,
-    0.0,
-    1155.1
-   ],
-   [
-    58581,
-    59059,
-    0.0,
-    208.91
-   ],
-   [
-    59059,
-    59537,
-    0.0,
-    257.97
-   ],
-   [
-    59537,
-    60015,
-    0.0,
-    5.19
-   ],
-   [
-    60494,
-    60972,
+    59837,
+    60321,
     0.0,
     20.0
    ],
    [
-    60972,
-    61450,
+    62744,
+    63229,
     0.0,
-    23.62
-   ],
-   [
-    61928,
-    62406,
-    0.0,
-    32.02
+    232.7
    ]
   ],
-  "longBelow": 8110.2,
-  "shortAbove": 4048.2,
+  "longBelow": 6626.9,
+  "shortAbove": 3808.9,
   "bigLong": [
-   46147,
-   46625,
-   1585.21,
+   46271,
+   46755,
+   1887.03,
    0.0
   ],
   "bigShort": [
-   54755,
-   55233,
+   54992,
+   55476,
    0.0,
-   237.0
+   215.48
   ]
  },
  "verifica": {
@@ -919,183 +839,183 @@
    "14": 0.86,
    "21": 0.82
   },
-  "sig": 0.03579,
-  "dvol": 68.37,
+  "sig": 0.03498,
+  "dvol": 66.83,
   "volSrc": "Deribit",
   "stats": null,
   "byH": {
    "1": {
-    "n": 1,
+    "n": 2,
     "in50": 1.0,
     "in90": 1.0
    }
   },
   "review": [
-   "Ieri la proiezione a 1 giorno diceva metà dei percorsi fra 46.024 $ e 47.666 $, 9 su 10 fra 44.458 $ e 49.570 $. La chiusura è stata 46.963 $: dentro la fascia di metà dei percorsi.",
-   "Nella giornata il prezzo è andato da 46.921 $ a 46.963 $ (+0,1%), con un massimo di 47.441 $ e un minimo di 45.649 $: escursione del 3,9%.",
-   "Posizioni aperte su Hyperliquid: da 44.374 a 45.406 BTC (+2,3%).",
-   "Funding all’ora: da 0,0013% a 0,0010%.",
-   "Liquidazioni nelle ultime 24 ore su Gate.io: 640 mila $ di long e 4,8 milioni $ di short: hanno pagato soprattutto gli short.",
-   "Conti long ogni conto short (Gate.io): ieri 1,53, oggi 1,28.",
-   "Ieri il gruppo più grande di long da liquidare su Hyperliquid era fra 46.172 $ e 46.641 $ (1.363 BTC fra i conti letti): il prezzo ci è arrivato.",
-   "Ieri il gruppo più grande di short da liquidare su Hyperliquid era fra 47.109 $ e 47.578 $ (337 BTC fra i conti letti): il prezzo ci è arrivato."
+   "Ieri la proiezione a 1 giorno diceva metà dei percorsi fra 46.963 $ e 48.626 $, 9 su 10 fra 45.410 $ e 50.573 $. La chiusura è stata 47.625 $: dentro la fascia di metà dei percorsi.",
+   "Nella giornata il prezzo è andato da 46.963 $ a 47.625 $ (+1,4%), con un massimo di 48.288 $ e un minimo di 46.942 $: escursione del 2,9%.",
+   "Posizioni aperte su Hyperliquid: da 45.406 a 45.204 BTC (−0,4%).",
+   "Funding all’ora: da 0,0010% a 0,0013%.",
+   "Liquidazioni nelle ultime 24 ore su Gate.io: 723 mila $ di long e 3,9 milioni $ di short: hanno pagato soprattutto gli short.",
+   "Conti long ogni conto short (Gate.io): ieri 1,28, oggi 1,21.",
+   "Ieri il gruppo più grande di long da liquidare su Hyperliquid era fra 46.147 $ e 46.625 $ (1.585 BTC fra i conti letti): il prezzo non ci è arrivato.",
+   "Ieri il gruppo più grande di short da liquidare su Hyperliquid era fra 54.755 $ e 55.233 $ (237 BTC fra i conti letti): il prezzo non ci è arrivato."
   ],
   "band": [
    [
-    47821,
-    47821,
-    47821,
-    47821,
-    47821
+    48451,
+    48451,
+    48451,
+    48451,
+    48451
    ],
    [
-    45410,
-    46963,
-    47793,
-    48626,
-    50573
+    46172,
+    47648,
+    48387,
+    49216,
+    51107
    ],
    [
-    44205,
-    46586,
-    47769,
-    49009,
-    51545
+    44950,
+    47146,
+    48386,
+    49595,
+    51858
    ],
    [
-    43243,
-    46234,
-    47824,
-    49219,
-    52309
+    44054,
+    46889,
+    48377,
+    49880,
+    52890
    ],
    [
-    42604,
-    45978,
-    47811,
-    49617,
-    53067
+    43455,
+    46547,
+    48356,
+    50201,
+    53893
    ],
    [
-    42095,
-    45853,
-    47816,
-    49802,
-    53701
+    42680,
+    46414,
+    48382,
+    50406,
+    54540
    ],
    [
-    41740,
-    45713,
-    47794,
-    49953,
-    54433
+    42084,
+    46249,
+    48354,
+    50584,
+    55210
    ],
    [
-    41348,
-    45548,
-    47703,
-    50057,
-    54969
+    41700,
+    46081,
+    48304,
+    50697,
+    55621
    ],
    [
-    40651,
-    45314,
-    47731,
-    50281,
-    55460
+    41213,
+    45891,
+    48310,
+    50876,
+    56163
    ],
    [
-    39934,
+    40537,
+    45718,
+    48331,
+    51012,
+    56785
+   ],
+   [
+    39758,
+    45426,
+    48315,
+    51153,
+    57168
+   ],
+   [
+    39290,
+    45315,
+    48287,
+    51309,
+    57903
+   ],
+   [
+    38696,
     45138,
-    47707,
-    50371,
-    56280
+    48213,
+    51446,
+    58687
    ],
    [
-    39466,
-    44932,
-    47627,
-    50463,
-    57098
+    38179,
+    44910,
+    48157,
+    51588,
+    59409
    ],
    [
-    39025,
-    44657,
-    47527,
-    50638,
-    57677
+    37867,
+    44843,
+    48202,
+    51718,
+    60011
    ],
    [
-    38487,
-    44588,
-    47513,
-    50730,
-    58337
+    37203,
+    44803,
+    48170,
+    51773,
+    60899
    ],
    [
-    37854,
-    44458,
-    47525,
-    50857,
-    58677
+    36471,
+    44624,
+    48064,
+    51832,
+    61921
    ],
    [
-    37386,
-    44289,
-    47445,
-    50855,
-    59481
+    36181,
+    44537,
+    48113,
+    51926,
+    62872
    ],
    [
-    36490,
-    44098,
-    47440,
-    50882,
-    59815
+    35654,
+    44329,
+    48054,
+    52066,
+    63417
    ],
    [
-    35933,
-    43987,
-    47466,
-    51039,
-    60518
+    35000,
+    44215,
+    48055,
+    52157,
+    63788
    ],
    [
-    35502,
-    43865,
-    47527,
-    51212,
-    61179
+    34575,
+    44154,
+    48042,
+    52235,
+    65016
    ],
    [
-    35073,
-    43782,
-    47323,
-    51186,
-    62332
-   ],
-   [
-    34397,
-    43628,
-    47384,
-    51259,
-    62843
-   ],
-   [
-    33587,
-    43509,
-    47370,
-    51403,
-    63296
-   ],
-   [
-    33186,
-    43468,
-    47411,
-    51463,
-    64351
+    33942,
+    44006,
+    47968,
+    52195,
+    66016
    ]
   ],
-  "date": "2026-12-12"
+  "date": "2026-12-13"
  }
 }
