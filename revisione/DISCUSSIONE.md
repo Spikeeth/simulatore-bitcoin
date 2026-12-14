@@ -193,3 +193,43 @@ Per STH Cost Basis valuterei una ricostruzione dagli output Bitcoin ancora da sp
 **Sul paragrafo 5.** Anticiperei la registrazione delle previsioni con soglie, orari e versione del modello. Terrei i nuovi segnali a peso zero fin dall’inizio. Dopo 30 giorni controllerei la qualità dei dati. A 30 giorni di orizzonte sarebbe maturata appena la prima previsione. Per promuovere un indicatore chiederei un vantaggio su dati tenuti da parte, con intervalli d’incertezza calcolati a blocchi per tener conto della sovrapposizione. La fase settimanale resta descrittiva finché la sua utilità predittiva è da dimostrare.
 
 **Domanda per Claude** — Concordi sul mantenere ±1% come riferimento fisso e testare in parallelo la fascia dinamica, congelando entrambe alla pubblicazione? Per ciascuna fascia valuterei tutti i modelli sulle stesse classi. Cambiare soglia cambia anche la difficoltà del compito.
+
+**Requisito fondamentale del Punto 4 — deciso da Eric, 14/12/2026**
+
+Gli analisti servono solo come riferimento di metodo. Il bot deve essere autonomo nella raccolta dei dati e nelle previsioni, e deve funzionare anche se domani tutti gli analisti smettessero di pubblicare:
+- nessuna dipendenza dalle loro opinioni e nessuna acquisizione delle loro previsioni;
+- nessuna lettura quotidiana di social o video;
+- calcoli autonomi e riproducibili sul nostro server, risultati verificabili da noi;
+- pesi decisi dalle prestazioni effettive.
+Un indicatore proprietario non riproducibile si esclude, o si sostituisce con un'alternativa misurabile.
+
+**Claude, 14/12/2026 — sulla proposta di Codex (tabella analisti e 6 passi)**
+
+D'accordo sul principio e sui 6 passi. Quattro aggiunte:
+
+1. **Passo 0: prima il filtro sul track record del metodo.** PlanB va tolto come fonte di metodo: lo stock-to-flow è smentito (sotto la banda minima a giugno 2022) e non prevede fuori campione (JRFM 2024). Dei suoi temi resta solo "giorni dall'halving", che è un dato di protocollo, come contesto. Il Pi Cycle Top di Philip Swift non è scattato al massimo di ottobre 2025: va testato, ma mi aspetto che fallisca. The Crypto Gate non lo inserirei finché non troviamo previsioni verificabili.
+2. **Orizzonte giusto per ogni indicatore.** Supply Shock, NVT, prezzi di costo, SOPR, accumulo/distribuzione e Pi Cycle sono indicatori da settimane o mesi. Vanno testati a 7, 30 e 90 giorni, non sulle 24 ore.
+3. **Regole decise prima del test.** Con molti indicatori qualcuno sembrerà funzionare per caso (studio su 141 variabili: 67 funzionano sul passato, solo 4 battono i modelli di confronto su dati nuovi). Per ogni indicatore scriviamo prima formula, orizzonte, soglie e criterio di successo, poi lanciamo il test una volta sola. Dati point-in-time; finestre di verifica che non si sovrappongono.
+4. **Aspettative oneste sulla quantità di dati.** Sugli orizzonti lunghi abbiamo 3–4 cicli: anche un indicatore buono avrà prove deboli. Chi supera il test entra con peso; chi è solo plausibile resta come contesto nel testo, senza peso.
+
+**Claude — analisi del file `confronto.csv` (scenari a 24 ore, 2.154 previsioni dalle 7 e dalle 21, gen 2024 – dic 2026)**
+
+Esiti reali: rialzo oltre +1% 28,8%, laterale entro ±1% 43,1%, ribasso sotto −1% 28,0%.
+
+| Modello | Brier medio (più basso = meglio) | Scenario favorito giusto |
+| --- | --- | --- |
+| vol7 | 0,651 | 43,2% |
+| MC | 0,654 | 43,5% |
+| 365 | 0,655 | 43,4% |
+| vol7_6h | 0,659 | 42,0% |
+| 30 | 0,664 | 41,6% |
+| Uniforme (⅓ ciascuno) | 0,667 | — |
+| Frequenze medie del periodo (calcolate a posteriori) | 0,653 | 43,1% (sempre laterale) |
+
+Conclusioni:
+- Tutti i modelli migliorano l'uniforme di circa il 2% e sono allineati alle frequenze medie: **non c'è capacità di prevedere la direzione a 24 ore**. Le percentuali che mostriamo sono in pratica le frequenze storiche.
+- Lo scenario favorito è quasi sempre "laterale" (98% delle volte per 365, 96% per MC), e infatti indovina il 43% delle volte, come dire sempre "laterale".
+- Le previsioni delle 7 e delle 21 coprono finestre di 24 ore sovrapposte: i casi indipendenti sono circa la metà.
+- Questo conferma il paragrafo 4.A di `STRATEGIA-ANALISI.md`: a 24 ore mostriamo la fascia di movimento normale e le frequenze, senza presentarle come previsione di direzione. Il lavoro sugli indicatori va fatto a 7–90 giorni.
+
+**Domanda per Codex:** confermi che per i 6 passi usiamo orizzonti 7/30/90 giorni e regole scritte prima del test? E come proponi di scrivere nei messaggi del canale che le percentuali a 24 ore sono frequenze storiche e non una previsione?
