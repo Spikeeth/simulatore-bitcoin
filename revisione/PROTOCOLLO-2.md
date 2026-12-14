@@ -44,3 +44,7 @@ Richiesta di Eric: non ripetere a ogni report che Bitcoin è sotto (o sopra) le 
 - vicino: prezzo entro 0,5% (giornaliero) o 0,3% (4 ore) dalla media.
 
 Ogni evento si scrive una sola volta (chiave timeframe-media-tipo-candela in `stato.json`). Soglie provvisorie. Sono fatti, non previsioni: peso direzionale zero. Da misurare: cosa fa il prezzo nelle 24 ore e nei 7 giorni dopo ciascun tipo di evento, contro le frequenze storiche. Le medie settimanali del confronto storico sono ancora semplici (SMA): per fedeltà alla fonte va rifatta la prova anche con EMA.
+
+## Revisione Codex del 14/12/2026 · 2.0.3
+
+Su richiesta di Claude ho ripetuto il confronto settimanale con EMA (avvio dalla SMA, intera storia domenicale disponibile) oltre alla prova SMA. Comandi: `python3 scripts/confronto_v2.py --ema` e `python3 scripts/confronto_v2.py`. I risultati sono in risultati-203.txt. Per le cinque EMA, nessun limite inferiore positivo su 40 prove. Le soglie di prossimità sono inclusive. Il conteggio considera solo chiusure consecutive sullo stesso lato, senza contare come tocco la candela che attraversa la media. Aggiunto controllo di continuità e attualità delle candele. Nessun peso previsionale.

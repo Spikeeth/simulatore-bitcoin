@@ -61,11 +61,11 @@ def problemi(r, testo, turno=None, ora=None):
         if not .002 <= larga <= .2:
             out.append(f'fascia «1 probabilità su 2» larga {larga:.1%}: non plausibile')
     for e in r.get('medie_eventi') or []:
-        if not _numero(e.get('media')) or not .5 < e['media']/p0 < 2:
+        if not _numero(e.get('media')) or not .5 <= e['media']/p0 <= 1.5:
             out.append(f"media mobile {e.get('n')} ({e.get('tf')}) non plausibile: {e.get('media')}")
     q = v.get('quote')
-    if q is not None and sum(q) != 100:
-        out.append(f'le percentuali degli scenari sommano a {sum(q)}')
+    if q is not None and (not isinstance(q, list) or len(q) != 3 or not all(_numero(x) and 0 <= x <= 100 for x in q) or sum(q) != 100):
+        out.append(f'percentuali degli scenari non valide: {q}')
     f = a.get('fase')
     if f:
         medie = list((f.get('medie') or {}).values())

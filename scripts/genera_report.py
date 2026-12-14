@@ -279,7 +279,9 @@ def telegram(text):
     """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Senza le due chiavi non fa nulla."""
     token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
     if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return False
-    try: get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=2); print('Avviso inviato nel canale.'); return True
+    try:
+        risposta = get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=1)
+        return risposta.get('ok') is True
     except Exception as e: print('Avviso non inviato:', type(e).__name__); return False
 
 def controllato(r, testo, turno=None):
@@ -315,13 +317,13 @@ def avvisi(r, old_price, why):
         testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd))
         if not controllato(r, testo, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
-        if not telegram(testo) and os.environ.get('TELEGRAM_CANALE_TOKEN'):
+        if not telegram(testo):
             return  # invio fallito: si riprova al prossimo giro
         if '--prova' not in sys.argv:
             st[why] = datetime.now(ROME).date().isoformat()
             st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]
             json.dump(st, open(STATE, 'w'), indent=1)
-            import verifica; verifica.segna_pubblicata(r['verifica']['at'])
+            import verifica; verifica.segna_pubblicata(r['verifica']['at'], r['medie_eventi'])
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
         invia(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)

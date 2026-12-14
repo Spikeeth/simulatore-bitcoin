@@ -10,6 +10,7 @@ Niente frase se il prezzo sta semplicemente sotto o sopra tutte le medie: non è
 Le soglie sono provvisorie e registrate nel protocollo. Peso direzionale zero: sono fatti, non previsioni.
 """
 from datetime import datetime, UTC
+from math import isfinite
 
 PERIODI = (5, 10, 20, 60, 223)
 INTERVALLI = {'1d': 'giornaliere', '4h': 'da 4 ore'}
@@ -36,6 +37,12 @@ def chiuse(get, intervallo, ora=None):
     righe = [(int(x[0]), float(x[2]), float(x[3]), float(x[4])) for x in k if int(x[6]) < ora.timestamp()*1000]
     if len(righe) < 3*max(PERIODI):
         raise ValueError(f'candele {intervallo} insufficienti: {len(righe)}')
+    passo = 86400000 if intervallo == '1d' else 14400000
+    if not passo <= ora.timestamp()*1000 - righe[-1][0] < 2*passo:
+        raise ValueError('ultima candela mancante')
+    for i, (t,h,l,c) in enumerate(righe):
+        if not (0 < l <= c <= h and isfinite(h)) or (i and t-righe[i-1][0] != passo):
+            raise ValueError('serie Binance irregolare')
     return righe
 
 
@@ -51,13 +58,18 @@ def eventi(candele, intervallo, prezzo):
         if (cp - mp)*(c - mm) < 0:
             out.append(dict(base, tipo='incrocio', verso='sopra' if c > mm else 'sotto'))
             continue
-        if l <= mm <= h:
-            lato = 'sopra' if c > mm else 'sotto'
-            volte = sum(1 for i in range(-TOCCHI_FINESTRA, 0)
-                        if candele[i][2] <= m[i] <= candele[i][1] and (chiusure[i] > m[i]) == (lato == 'sopra'))
-            out.append(dict(base, tipo='tocco', verso=lato, volte=volte))
-            continue
-        if abs(prezzo/mm - 1) <= VICINO[intervallo]:
+        # Un incrocio non è un tocco. Le due chiusure devono stare dallo stesso lato.
+        def tocco(i):
+            return (candele[i][2] <= m[i] <= candele[i][1]
+                    and (chiusure[i-1]-m[i-1])*(chiusure[i]-m[i]) > 0)
+
+        if tocco(-1):
+            volte = sum(tocco(i) and (chiusure[i] > m[i]) == (c > mm)
+                        for i in range(-TOCCHI_FINESTRA, 0))
+            if volte >= 2:
+                out.append(dict(base, tipo='tocco', verso='sopra' if c > mm else 'sotto', volte=volte))
+                continue
+        if abs(prezzo-mm) <= mm*VICINO[intervallo] + 1e-10:
             out.append(dict(base, tipo='vicino', verso='sopra' if prezzo > mm else 'sotto'))
     return out
 
@@ -75,7 +87,10 @@ def chiave(e):
 
 def nuovi(tutti, gia):
     """Solo gli eventi non ancora scritti nel canale (stessa media, stesso tipo, stessa candela)."""
-    return [e for e in tutti if chiave(e) not in set(gia)]
+    scritti = set(gia)
+    ordine = {'incrocio': 0, 'tocco': 1, 'vicino': 2}
+    candidati = [e for e in tutti if chiave(e) not in scritti]
+    return sorted(candidati, key=lambda e: (ordine[e['tipo']], -e['n'], e['tf'] != '1d'))[:4]
 
 
 def frasi(ev, usd):

@@ -58,6 +58,22 @@ def test_candela_aperta_scartata():
     assert len(medie.chiuse(lambda url: righe, '1d', ora)) == 700
 
 
+def test_incrocio_non_conta_come_tocco():
+    prezzi = [100.0]*697 + [101.0,99.0,99.0]
+    alti = prezzi[:-2]+[101.0,101.0]
+    ev = medie.eventi(candele(prezzi, alti=alti), '1d', 98)
+    assert not any(e['tipo']=='tocco' for e in ev)
+    eventi = [dict(tf='1d', n=n, candela=1, tipo='incrocio') for n in medie.PERIODI]
+    assert len(medie.nuovi(eventi, [])) == 4
+
+
+def test_soglie():
+    dati = candele([100.0]*700)
+    for tf, limite in [('1d',100.5),('4h',100.3)]:
+        assert len(medie.eventi(dati, tf, limite)) == 5
+        assert medie.eventi(dati, tf, limite+.001) == []
+
+
 if __name__ == '__main__':
     for nome, f in list(globals().items()):
         if nome.startswith('test_'):

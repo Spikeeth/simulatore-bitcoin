@@ -30,6 +30,7 @@ def test_scadenze():
         d = verifica.load()
         assert len(d['items']) == 1 and not d['checks']
         p = d['items'][0]
+        p['pubblicata'] = True
         ora = datetime.fromisoformat(p['at'])
         arbitro.verifica(d, ora+timedelta(hours=23, minutes=59), get)
         assert not d['checks']

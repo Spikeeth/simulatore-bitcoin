@@ -82,7 +82,10 @@ def candele(get, fine, minuti):
 
 def verifica(data, ora, get):
     fatti = {(c['at'], c['h']) for c in data['checks']}
+    from strategia import pubblicata
     for p in data['items']:
+        if not pubblicata(p):
+            continue
         for h in map(int, p['scadenze']):
             fine = datetime.fromisoformat(p['scadenze'][str(h)])
             if fine > ora or (p['at'], h) in fatti:

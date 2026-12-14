@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from genera_report import get, telegram, usd, it, EVENTS, REPORT  # stesse funzioni del report
+from genera_report import get, telegram, controllato, usd, it, EVENTS, REPORT  # stesse funzioni del report
 from problemi import esito, non_letti  # ogni fonte che non si legge va detta, mai in silenzio
 
 ROME = ZoneInfo('Europe/Rome')
@@ -118,7 +118,8 @@ def main(prova=False):
         giu = non_letti('allarme momento caldo')
         if giu: testo += '\n⚠️ Non lette in questo momento: ' + ', '.join(giu) + '. I controlli che le usano sono fermi.'
         testo += '\n\n<i>Non sono consigli finanziari: sono dati messi in fila.</i>'
-        telegram(testo)
+        if not prova and (not controllato({"price": P}, testo) or not telegram(testo)):
+            return
         if not prova: st['inviati'] = [x for x in st['inviati'] if now-datetime.fromisoformat(x['t']) < timedelta(days=7)] + [{'tipo': t, 't': now.isoformat(), 'd': oggi} for t, _, _ in nuovi]
         print('Allarme:', titolo)
     else: print(now.astimezone(ROME).strftime('%H:%M'), 'calmo')

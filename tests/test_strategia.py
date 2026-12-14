@@ -42,7 +42,7 @@ def test_v2():
             scadenze={str(n):(at+timedelta(days=n)).isoformat() for n in (1,30,90)},
             band=v['band'],direzione=None,segnali={},pubblicata=h!=14))
     arbitro.verifica(registro,ora+timedelta(days=91),get)
-    assert len(registro['checks'])==9
+    assert len(registro['checks'])==6
     assert strategia.punteggi(registro)['dinamica']['n']==2
     registro['items'][1]['pubblicata'] = False  # quella delle +14 ore era già esclusa per sovrapposizione
     registro['items'][2]['pubblicata'] = False  # non pubblicata: fuori dai punteggi

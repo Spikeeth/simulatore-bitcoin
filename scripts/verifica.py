@@ -52,12 +52,13 @@ def project(hist, p0, sig, days=21, n=4000, seed=1, prezzi24=None):
 def realized_sig(hist, n=30):
     r = returns(hist)[-n:]; return math.sqrt(sum(x*x for x in r)/len(r))
 
-def segna_pubblicata(at):
+def segna_pubblicata(at, eventi=()):
     """Dopo l'invio nel canale: solo le previsioni pubblicate entrano nelle verifiche e nei punteggi."""
     data = load()
     for x in data.get('items', []):
         if x['at'] == at:
             x['pubblicata'] = True
+            x['eventi_ema'] = list(eventi)
     with open(FILE + '.tmp', 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     os.replace(FILE + '.tmp', FILE)

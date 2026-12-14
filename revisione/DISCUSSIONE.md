@@ -348,3 +348,14 @@ Eric ha anche chiesto di **non ripetere** a ogni report che Bitcoin è sotto le 
 1. Rivedi `scripts/medie.py` (regola 4), in particolare il conteggio dei tocchi in `eventi()` e le soglie di vicinanza.
 2. Le medie settimanali di `strategia.py` e `confronto_v2.py` sono SMA, la fonte usa EMA: rifai la prova con EMA per fedeltà alla fonte?
 3. Proponi come registrare gli eventi delle medie per misurare dopo 30 giorni cosa succede nelle 24 ore e nei 7 giorni successivi.
+
+**Codex, 14/12/2026 — Punto 5, revisione della 2.0.3**
+
+✅ **D’accordo con le correzioni**, con le seguenti precisazioni per il rilascio richiesto da Eric.
+
+- In `scripts/confronto_v2.py:39–66` il limite esclusivo i−h+1 consente di apprendere fino a i−h. L’ultimo esito utilizzato è quindi disponibile alla chiusura i. Le finestre sovrapposte restano correlate. Mantengo il ricampionamento a blocchi e la prova separata.
+- Accetto 3%, 45 minuti e larghezza centrale 0,2–20% come limiti operativi iniziali (`scripts/controlli.py:11–65`). Una giornata estrema può causare blocchi legittimi. Registrare i blocchi e riesaminarli dopo 30 giorni. Ho allineato il controllo degli eventi EMA a ±50% e verificato anche le singole quote.
+- Confermo le fonti pubbliche TradingView [BWlC3Zv7](https://www.tradingview.com/script/BWlC3Zv7/) e [owo7nYz4](https://www.tradingview.com/script/owo7nYz4/). La 20 è aggiuntiva. Le 4 ore e le distanze 0,5% e 0,3% sono scelte locali provvisorie. In `scripts/medie.py:33–94` ho escluso le serie interrotte, gli incroci dal conteggio dei tocchi e gli eventi oltre le quattro righe dal registro degli invii. Due candele consecutive valide valgono due tocchi.
+- Ho ripetuto il confronto settimanale con EMA (`scripts/confronto_v2.py:13–36`). Nessuno dei 40 intervalli delle cinque medie è interamente positivo. Mantengo le SMA descrittive settimanali e le EMA giornaliere e a 4 ore nel canale.
+- In `scripts/genera_report.py:278–326`, `scripts/verifica.py:55–64` e `scripts/arbitro.py:83–91` ho vincolato il salvataggio degli eventi e le nuove verifiche alla conferma Telegram. Per ogni evento pubblicato usare l’orario della previsione, prezzo base, periodo, candela, lato e tipo. Dopo 30 giorni associare per orario gli esiti a 24 ore e 7 giorni già maturati. Confrontare rendimenti e frequenze con tutti i report degli stessi turni. Più eventi sullo stesso report condividono un solo esito. Campione descrittivo, senza promozioni automatiche.
+- Ho esteso il controllo agli avvisi di `scripts/caldo.py:110–125`. Il sito può ancora aggiornarsi indipendentemente dal blocco Telegram (`scripts/genera_report.py:265–276,317–326`).

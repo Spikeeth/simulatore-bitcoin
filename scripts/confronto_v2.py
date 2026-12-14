@@ -10,15 +10,25 @@ from strategia import fase, classe, brier, PERIODI
 NOMI = [f"media{n}" for n in PERIODI] + ["pendenza60", "calo52", "vol7"]
 
 
-def campioni(hist):
+def campioni(hist, esponenziali=False):
+    from medie import ema
+    domeniche = []
     rend = [log(b[1]/a[1]) for a,b in zip(hist,hist[1:])]
     sett = None
     for i, (d,p) in enumerate(hist):
+        if esponenziali and i and date.fromisoformat(d).weekday() == 0:
+            domeniche.append(hist[i-1][1])
         if d < '2019-01-01':
             continue
         giorno = date.fromisoformat(d)
         if sett is None or giorno.weekday() == 0:
             sett = fase(hist[:i], giorno)
+            if sett and esponenziali:
+                for n in PERIODI:
+                    serie = ema(domeniche,n)
+                    sett['medie'][str(n)] = serie[-1]
+                    if n == 60:
+                        sett['pendenza60'] = serie[-1]/serie[-5]-1
         if sett is None:
             continue
         v7, v30 = [sqrt(mean(x*x for x in rend[i-n:i])) for n in (7,30)]
@@ -74,8 +84,8 @@ def intervallo(righe,blocco_giorni):
 if __name__ == '__main__':
     hist = json.loads((Path(__file__).resolve().parents[1]/'history.json').read_text())['p'][:-1]
     assert all(date.fromisoformat(a[0])+timedelta(days=1)==date.fromisoformat(b[0]) for a,b in zip(hist,hist[1:]))
-    dati = list(campioni(hist))
     import sys
+    dati = list(campioni(hist, esponenziali="--ema" in sys.argv))
     separate = '--separate' in sys.argv
     for h in (1,7,30,90):
         for dinamica in (False,True):
