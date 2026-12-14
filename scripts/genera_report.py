@@ -366,6 +366,20 @@ def due():
     return None
 
 if __name__ == '__main__':
+    if '--forza' in sys.argv and os.getenv('GITHUB_EVENT_NAME') == 'push':
+        import diario
+        if os.getenv('GITHUB_RUN_ATTEMPT') != '1':
+            sys.exit('Nessuna ripetizione automatica')
+        with open(REPORT) as file:
+            r = json.load(file)
+        if r['verifica']['at'] != '2026-12-14T19:58:00+00:00':
+            sys.exit('Report cambiato')
+        testo = diario.report_mattino(r, sera=True).replace('Bitcoin · Sera', 'Bitcoin · Sera del 14/12 · ore 20:58')
+        testo += '\n\n<i>Non sono consigli finanziari.</i>'
+        if not controllato(r, testo, 'sera') or not telegram(testo):
+            sys.exit('Pubblicazione non confermata')
+        print('Telegram ha confermato il report serale del 14/12')
+        sys.exit(0)
     if '--prova' in sys.argv:
         import diario, verifica
         with open(REPORT) as file:
