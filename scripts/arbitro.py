@@ -83,14 +83,14 @@ def candele(get, fine, minuti):
 def verifica(data, ora, get):
     fatti = {(c['at'], c['h']) for c in data['checks']}
     for p in data['items']:
-        for h in ORIZZONTI:
+        for h in map(int, p['scadenze']):
             fine = datetime.fromisoformat(p['scadenze'][str(h)])
             if fine > ora or (p['at'], h) in fatti:
                 continue
             try:
                 k = candele(get, fine, 1440 if h == 1 else 1)
                 prezzo = float(k[-1][4])
-                b = p['band'][h]
+                b = p['band'][h] if h in ORIZZONTI else p['analisi']['fasce'][str(h)]
                 esito = dict(at=p['at'], fine=fine.isoformat(), h=h, actual=prezzo,
                              in50=b[1] <= prezzo <= b[3], in90=b[0] <= prezzo <= b[4])
                 if h == 1:

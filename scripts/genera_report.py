@@ -61,7 +61,7 @@ def bitcoin():
             ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
             ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.', 'neutral'],
             ['Giorno peggiore del mese', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
-    ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-3:]]
+    ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-22:]]
     return dict(price=round(price), ohlc=ohlc, series=[[d.isoformat(), round(c)] for d, _, _, c, *_ in days], drops=drops,
                 worstDay={'pct': drops[worst], 'date': last30[worst][0].isoformat()}, rows=rows)
 
@@ -182,7 +182,7 @@ def economia_bls(events):
     if nxt: rows.append(['Prossime date', ', '.join(str(x.astimezone(ROME).day) for x in nxt[:3]) + ' ' + MESI[nxt[0].astimezone(ROME).month-1], 'Lavoro, inflazione, decisione Fed. In quei giorni il prezzo si muove di più, in un senso o nell’altro.', 'neutral'])
     return dict(moved=0, yoy=yoy, rows=rows)
 
-def build(force=False):
+def build(force=False, turno=None):
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = datetime.now(UTC); r = dict(old); groups = {g['name']: g for g in old['groups']}; got = {}; errors = []
@@ -254,7 +254,7 @@ def build(force=False):
             import liqmap
             r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
         except Exception as e: errors.append(f'mappa liquidazioni: {e}')
-        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv)
+        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv, turno=turno)
     except Exception as e: errors.append(f'verifica: {e}')
     if (r.get('verifica') or {}).get('vecchie'):
         errors.append('Fonti escluse dai segnali per ritardo — ' + ', '.join(r['verifica']['vecchie']))
@@ -283,23 +283,19 @@ def telegram(text):
     except Exception as e: print('Avviso non inviato:', type(e).__name__)
 
 def avvisi(r, old_price, why):
-    leans = [row[3] for g in r['groups'] for row in g['rows'] if len(row) > 3]; up, down, mid = leans.count('up'), leans.count('down'), leans.count('neutral')
-    tilt = 'il ribasso' if down > up else 'il rialzo' if up > down else 'nessuna direzione'
     note = '\n\n<i>Non sono consigli finanziari: sono dati messi in fila.</i>\n' + PAGE
     crossed = [l for l in r['levels'] if old_price > l['price'] >= r['price']]
     for l in crossed: telegram(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
     if why.startswith('movimento'):
-        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
+        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}." + note)
     elif why in ('mattina', 'sera'):
-        import diario, verifica
+        import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
-        ieri = (datetime.now(UTC).date()-timedelta(days=1)).isoformat()
-        testo = diario.report_mattino(r, get, verifica.gate, st.get('oi'), [e['why'] for e in json.load(open(EVENTS))['events'] if e['update_at'][:10] == ieri], salva='--prova' not in sys.argv, sera=why == 'sera')
-        telegram(testo + note)
+        telegram(diario.report_mattino(r, sera=why == 'sera'))
         if '--prova' not in sys.argv: st[why] = datetime.now(ROME).date().isoformat(); json.dump(st, open(STATE, 'w'), indent=1)
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
-        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
+        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
 
 def extra(r):
     """Tre scenari plausibili a 7 giorni, dai movimenti passati di Bitcoin: la fascia centrale contiene metà dei casi, ognuno dei due lati un quarto."""
@@ -334,6 +330,25 @@ def due():
     return None
 
 if __name__ == '__main__':
+    if '--prova' in sys.argv:
+        import diario, verifica
+        with open(REPORT) as file:
+            esempio = json.load(file)
+        with open(HISTORY) as file:
+            storico = json.load(file)['p']
+        sera = '--sera' in sys.argv
+        esempio['verifica'] = verifica.update(
+            storico, [], esempio['price'], None, {}, None, [], datetime.now(UTC).date().isoformat(),
+            None, None, esempio, get, salva=False, turno='sera' if sera else 'mattina')
+        print('ANTEPRIMA · volatilità storica e ultima chiusura Binance disponibile')
+        print(diario.report_mattino(esempio, sera=sera))
+        sys.exit(0)
+    if len(sys.argv) == 1 and os.getenv('FEEDBACK_ADMIN'):
+        try:
+            import anteprima
+            anteprima.una_volta(get)
+        except Exception as errore:
+            print('Anteprima privata non confermata', type(errore).__name__)
     why = 'mattina' if '--mattina' in sys.argv else 'sera' if '--sera' in sys.argv else 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
-    print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(); avvisi(json.load(open(REPORT)), before, why)
+    print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(turno=why); avvisi(json.load(open(REPORT)), before, why)

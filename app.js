@@ -651,6 +651,17 @@ function chartText(c) { const p0 = () => MC.p0;
       el("p",{textContent:`Entro il 15% dal prezzo, in tutto ${k(LM.longBelow)} di long sotto e ${k(LM.shortAbove)} di short sopra. ` + (b1 ? `Gruppo più grande di long: fra ${usd(b1[0])} e ${usd(b1[1])}, ${k(b1[2])}, ${d(b1)} sotto. ` : "") + (b2 ? `Gruppo più grande di short: fra ${usd(b2[0])} e ${usd(b2[1])}, ${k(b2[3])}, ${d(b2)} sopra. ` : "") + "Il prezzo tende a farsi attirare da questi gruppi, perché lì si concentrano ordini forzati; non è detto che ci arrivi."})));
   }
   const V = R.verifica; if (V?.byH && Object.keys(V.byH).length) { const t = Object.entries(V.byH).map(([h,x]) => `a ${h} ${h === "1" ? "giorno" : "giorni"} ${pct(100*x.in90)} su ${x.n}`).join(", "); lines.splice(-1,0,el("p",{},"Quante volte il prezzo vero è finito dentro la fascia «9 su 10» nelle verifiche fatte finora: " + t + ".")); }
+  if (V?.analisi?.fasce?.[30]) {
+    const fase = V.analisi.fase;
+    const intervallo = b => `${usd(b[1])} – ${usd(b[3])}`;
+    const dettagli = [
+      el("h3", {textContent:"Scenari Bitcoin · 2.0"}),
+      el("p", {textContent:`Prezzo di riferimento ${usd(V.prezzo_base)} del ${new Date(V.at).toLocaleString("it-IT")}.`}),
+      el("p", {textContent:`Fascia centrale del prezzo finale a 7 giorni ${intervallo(V.band[7])}. A 30 giorni ${intervallo(V.analisi.fasce[30])} (stima sperimentale).`})
+    ];
+    if (fase) dettagli.push(el("p", {textContent:`Tendenza settimanale ${fase.fase} al ${fase.al}. Chiusura ${usd(fase.chiusura)}, media a 50 settimane ${usd(fase.sma50)}, a 200 settimane ${usd(fase.sma200)}.`}));
+    lines.unshift(el("div",{className:"rev"},...dettagli));
+  }
   if (V?.review?.length) lines.unshift(el("div",{className:"rev"},el("h3",{textContent:"Com’è andata ieri"}),el("ul",{},...V.review.map(t => el("li",{textContent:t})))));
   $("cv-txt").replaceChildren(...lines);
 }
