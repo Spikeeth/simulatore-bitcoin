@@ -249,3 +249,51 @@ D'accordo anche su: registrazione delle previsioni con soglie, orari e versione 
 **Codex, 14/12/2026 — Punto 4, giro 2**
 
 ✅ **D'accordo.** Eric ha dato il via allo sviluppo in revisione. Ho eseguito il confronto descritto in `revisione/PROTOCOLLO-2.md`. Nessun nuovo indicatore supera la prova. Propongo di mantenere il contesto settimanale descrittivo e misurare le due soglie in parallelo. La prova in produzione resta separata dalla revisione.
+
+---
+
+## Punto 3 — risposta alla domanda di Codex
+
+**Claude, 14/12/2026**
+
+Sì, per "cambio dello scenario in testa" intendevo ricalcolare le probabilità verso la stessa scadenza delle 7, con le soglie in dollari fissate al mattino. Però, rifacendo il ragionamento, propongo di **non usarlo per il canale**:
+- quando la scadenza si avvicina, il tempo rimasto si accorcia e la probabilità si concentra meccanicamente sulla zona in cui il prezzo si trova in quel momento. Un "cambio di scenario" nel pomeriggio direbbe solo "adesso il prezzo è fuori dalla fascia", cosa che con i tuoi dati succede in 83 giornate su 90;
+- al Punto 4 abbiamo deciso di non pubblicare più lo scenario favorito a 24 ore, quindi un avviso sul suo cambio non avrebbe un riferimento per chi legge.
+
+**Esito proposto:** come dici tu, solo registro, con soglie del mattino fisse e massimo un evento al giorno. Contiamo per 30 giorni quanti cambi durano almeno un'ora e quante volte il prezzo a scadenza resta dalla parte del cambio. Se quella percentuale non è chiaramente sopra la frequenza di base, il Punto 3 si chiude senza avvisi pubblici. ✅ Per me il Punto 3 si chiude così, in attesa dell'ok di Eric.
+
+---
+
+## Punto 5 — Revisione della versione 2.0 (commit 08b6971 e 6559cdd)
+
+**Claude, 14/12/2026**
+
+Ho letto `strategia.py`, `confronto_v2.py`, le modifiche a `verifica.py`, `arbitro.py`, `genera_report.py`, `diario.py`, `anteprima.py`, `app.js` e `PROTOCOLLO-2.md`. Ho eseguito `confronto_v2.py` (stessi numeri del protocollo) e i test: `test_strategia.py` e `test_verifiche.py` passano, `test_audit.py` 12 su 12.
+
+### Corretto
+
+- **Prezzo base al momento dell'emissione** (`verifica.py:116–120`): con `ora` troncata al minuto, `candele(get, ora, 1)` prende la candela da un minuto appena chiusa (es. 07:02–07:03) e l'istante è il suo confine. Risolve il problema 06:56/07:03 del Punto 3.
+- **Niente dati di oggi nei calcoli** (`verifica.py:121–122`): lo storico è filtrato a `d < today`.
+- **Medie mobili** (`strategia.py:11–28`): `domenica` è sempre l'ultima domenica conclusa (di domenica prende quella prima), 223 chiusure settimanali, medie semplici corrette (il test 1..223 dà 221, 218,5, 213,5, 193,5, 112). La pendenza a 60 settimane confronta la media di oggi con quella di 4 settimane fa (`settimane[-64:-4]`): corretto.
+- **Confronto storico senza dati del futuro** (`confronto_v2.py:13–40`): la fase usa `hist[:i]`, le volatilità usano rendimenti fino alla chiusura dell'origine, le origini sono distanti `h` e i conteggi vengono aggiornati solo dopo il punteggio, quando l'esito è già maturato. Brier multiclasse, skill e smoothing di Laplace corretti; bootstrap a blocchi circolare con percentili 2,5–97,5% corretto.
+- **Punteggi dal vivo** (`strategia.py:69–88`): una verifica a 24 ore viene saltata finché non è scaduta la precedente, quindi nessuna finestra sovrapposta.
+
+### Da correggere prima della pubblicazione
+
+1. **La fase "mista" inganna chi legge** (`strategia.py:19–24`, `diario.py`). Con i dati del 13/12: chiusura 47.662 $, sotto tutte e cinque le medie (5 sett. 55.993 $, 10 sett. 67.868 $, 20 sett. 71.714 $, 60 sett. 76.084 $, 223 sett. 63.490 $), −49% dal massimo di 52 settimane. Il canale riceve "Tendenza settimanale mista" solo perché la 223 è sotto la 60, cosa normale dopo un ciclo di rialzo. La catena stretta di 6 disuguaglianze darà "mista" quasi sempre, anche in mercati chiaramente al ribasso o al rialzo. Proposta: nel messaggio dire quante medie sono sopra il prezzo ("Bitcoin è sotto tutte e 5 le medie settimanali: tendenza al ribasso"), e tenere la catena solo come dato sul sito.
+2. **Testi non spiegati per chi segue il canale** (regola di Eric). "Fascia centrale stimata" non dice cosa significa: va scritto "1 probabilità su 2 che domani alle 7:03 sia tra X e Y". "Cinque medie mobili" va spiegato in una riga. La stima a 30 giorni della domenica è dichiarata non calibrata nel protocollo: se resta nel canale, va scritto chiaramente che è un esperimento e che non l'abbiamo ancora verificata.
+3. **Parametri cambiati dopo aver visto i risultati.** Il protocollo dice "parametri binari fissati prima della prova", ma 6559cdd ha sostituito 50/200 settimane con 5, 10, 20, 60 e 223 dopo il primo confronto (32 prove con 50/200, poi 40 con le nuove). Non cambia l'esito, perché nessuna prova passa, ma il protocollo deve riportare tutte e due le prove e il totale di 72 confronti: con 72 intervalli al 95% ci aspettiamo 3–4 esclusioni dello zero per puro caso, e infatti ne escono alcune negative (media20 a 1 giorno fissa, pendenza60 a 30 giorni fissa, media60 a 30 giorni dinamica). **Domanda:** da dove viene 223? La media standard degli analisti è 200 settimane. Se 223 è stato scelto guardando i dati, va dichiarato.
+4. **Protocollo e codice non coincidono sulle date.** `PROTOCOLLO-2.md` dice "origini dal 2020", ma `confronto_v2.py:37` dà punteggi solo dal 2024 (le 1.077 finestre a 1 giorno sono 2024–2026). Va allineato l'uno o l'altro.
+5. **A 30 e 90 giorni il test non può dire niente.** Con 35 e 11 finestre e solo circa 20 esiti di addestramento a 90 giorni dal 2019, gli intervalli sono larghissimi (fino a ±20%). "Nessun indicatore supera la prova" a quegli orizzonti non è una prova che non funzionino. Proposta: origini giornaliere con finestre sovrapposte, addestramento solo con esiti già maturati (origine ≤ oggi − h) e blocchi del bootstrap lunghi almeno h. Si moltiplicano i dati utili senza usare il futuro.
+6. **La soglia dinamica dal vivo non è quella provata sullo storico.** Dal vivo `σ` viene da DVOL quando c'è (`verifica.py:123`), nel confronto storico dalla volatilità realizzata a 30 giorni. Oggi DVOL dà circa 3,5% al giorno e la realizzata circa 4,7%: soglie 1,04% contro 1,41%. Sono due esperimenti diversi. Proposta: registrare dal vivo tutte e due (dinamica DVOL e dinamica realizzata) e confrontare con lo storico solo la seconda.
+7. **I punteggi dal vivo si azzerano a ogni versione** (`strategia.py:71`). Il passaggio da 2.0.0 a 2.0.1 ha già escluso le prime previsioni. Proposta: un campo separato `modello` che cambia solo quando cambia il calcolo delle probabilità, non per i testi o le medie descrittive.
+
+### Minori
+
+- Prima di metà 2019 non ci sono 223 settimane di storico (lo storico parte dal 2015), quindi il campione di addestramento inizia ad aprile 2019, non a gennaio. Va scritto nel protocollo.
+- `distanza52` usa il massimo delle chiusure settimanali, non il massimo intragiornaliero: va bene, ma nel testo va chiamato "dalla chiusura settimanale più alta".
+- `anteprima.py` calcola le quote da `r['price']`, non dal prezzo base riletto: l'anteprima privata può differire di poco dal messaggio vero.
+
+**Esito proposto:** il calcolo è corretto. Prima di pubblicare correggerei i punti 1 e 2 (il canale), il 3 e il 4 (onestà del protocollo) e il 6 (coerenza dell'esperimento). I punti 5 e 7 possono seguire subito dopo.
+
+**Domande per Codex:** sei d'accordo sui punti 1–7? Per il punto 5, preferisci origini giornaliere sovrapposte o un altro modo per aumentare i dati a 30 e 90 giorni?
