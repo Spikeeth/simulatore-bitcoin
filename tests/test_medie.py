@@ -75,17 +75,6 @@ def test_soglie():
         assert medie.eventi(dati, tf, limite+.001) == []
 
 
-def test_grafico(tmp='/tmp/grafico-prova.png'):
-    try:
-        import PIL  # noqa: F401
-    except ImportError:
-        return
-    import grafico
-    c = [(i*14_400_000, 101.0+i*.01, 99.0, 100.0+i*.01, 100.0) for i in range(700)]
-    grafico.disegna(c, 107, '14/12 21:03', lambda x: f'{x:.0f} $', tmp)
-    assert open(tmp, 'rb').read(8) == b'\x89PNG\r\n\x1a\n'
-
-
 if __name__ == '__main__':
     for nome, f in list(globals().items()):
         if nome.startswith('test_'):

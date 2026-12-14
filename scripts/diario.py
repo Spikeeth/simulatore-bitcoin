@@ -4,7 +4,8 @@ from zoneinfo import ZoneInfo
 
 ROMA = ZoneInfo('Europe/Rome')
 NOMI = ('rialzo', 'laterale', 'ribasso')
-LINK = '<a href="https://spikeeth.github.io/simulatore-bitcoin/">Grafici e analisi completa</a>'
+LINK = ('📈 <a href="https://spikeeth.github.io/simulatore-bitcoin/grafico.html">Grafico a 4 ore con le medie (si può zoomare)</a>\n'
+        '<a href="https://spikeeth.github.io/simulatore-bitcoin/">Grafici e analisi completa</a>')
 
 
 def usd(x):

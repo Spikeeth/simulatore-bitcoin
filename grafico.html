@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitcoin · TF4H · medie esponenziali</title>
+<style>
+html,body{margin:0;height:100%;background:#131722;color:#d1d4dc;font:15px/1.4 system-ui,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 14px}
+h1{margin:0;font-size:1.15rem}
+header p{margin:0;color:#9aa0ad;font-size:.85rem}
+header a{color:#7fd6e6}
+#tv{height:calc(100% - 64px);min-height:420px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bitcoin · TF4H</h1>
+  <p>Perpetuo BTCUSDT Binance, candele da 4 ore, medie esponenziali 5, 10, 20, 60 e 223. Si può zoomare e scorrere. ·
+     <a href="./">Torna al simulatore</a></p>
+</header>
+<div class="tradingview-widget-container"><div id="tv"></div></div>
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script>
+/* Widget gratuito di TradingView. Le medie sono le EMA di TradingView con le lunghezze dell'indicatore
+   «Scalping The Bull» (5, 10, 20, 60, 223): l'indicatore originale non si può caricare in un widget. */
+new TradingView.widget({
+  autosize: true,
+  symbol: "BINANCE:BTCUSDT.P",
+  interval: "240",
+  timezone: "Europe/Rome",
+  theme: "dark",
+  style: "1",
+  locale: "it",
+  allow_symbol_change: false,
+  hide_volume: true,
+  container_id: "tv",
+  studies: [5, 10, 20, 60, 223].map(n => ({ id: "MAExp@tv-basicstudies", inputs: { length: n } }))
+});
+</script>
+</body>
+</html>

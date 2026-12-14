@@ -284,40 +284,6 @@ def telegram(text):
         return risposta.get('ok') is True
     except Exception as e: print('Avviso non inviato:', type(e).__name__); return False
 
-def foto(file, didascalia=''):
-    """Immagine nel canale (multipart, solo libreria standard). True solo se Telegram conferma."""
-    token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
-    if not token or not chat: return False
-    confine = 'simulatoreBitcoin' + os.urandom(8).hex()
-    campi = b''.join(f'--{confine}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-                     for k, v in {'chat_id': chat, 'caption': didascalia}.items())
-    corpo = campi + (f'--{confine}\r\nContent-Disposition: form-data; name="photo"; filename="grafico.png"\r\n'
-                     'Content-Type: image/png\r\n\r\n').encode() + open(file, 'rb').read() + f'\r\n--{confine}--\r\n'.encode()
-    req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendPhoto', data=corpo,
-                                 headers={'Content-Type': f'multipart/form-data; boundary={confine}'})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as risposta:
-            return json.loads(risposta.read().decode()).get('ok') is True
-    except Exception as e:
-        print('Grafico non inviato:', type(e).__name__); return False
-
-def immagine(r, candele4h):
-    """Grafico a 4 ore dopo il testo. Mai bloccante: se qualcosa non va, il problema arriva in privato a Eric."""
-    import problemi, grafico
-    try:
-        if not candele4h:
-            raise ValueError('candele da 4 ore non lette')
-        p0 = r['verifica'].get('prezzo_base', r['price'])
-        if abs(candele4h[-1][3]/p0 - 1) > .03:
-            raise ValueError(f'ultima candela da 4 ore ({candele4h[-1][3]:.0f}) lontana dal prezzo ({p0:.0f})')
-        quando = datetime.fromisoformat(r['verifica']['at']).astimezone(ROME).strftime('%d/%m %H:%M')
-        file = grafico.disegna(candele4h, p0, quando, usd, os.path.join(HERE, 'grafico-4h.png'))
-        if not foto(file, f'Bitcoin · TF4H · {usd(p0)} · EMA 5, 10, 20, 60, 223'):
-            raise RuntimeError('Telegram non ha confermato il grafico')
-        problemi.esito('grafico a 4 ore', None, chi='report Bitcoin')
-    except Exception as e:
-        problemi.esito('grafico a 4 ore', e, chi='report Bitcoin')
-
 def controllato(r, testo, turno=None):
     """Regola di Eric: nessun messaggio esce senza controllo. Se qualcosa non torna non si invia e si riprova al giro dopo."""
     import controlli, problemi
@@ -341,9 +307,8 @@ def avvisi(r, old_price, why):
         import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
         import medie, problemi
-        lette = {}
         try:
-            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']), candele=lette)
+            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']), )
             problemi.esito('Binance candele 1d e 4h (medie mobili)', None, chi='report Bitcoin')
         except Exception as e:
             tutti = []
@@ -354,7 +319,6 @@ def avvisi(r, old_price, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
         if not telegram(testo):
             return  # invio fallito: si riprova al prossimo giro
-        immagine(r, lette.get('4h'))
         if '--prova' not in sys.argv:
             st[why] = datetime.now(ROME).date().isoformat()
             st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]

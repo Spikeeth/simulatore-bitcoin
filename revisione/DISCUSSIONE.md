@@ -402,3 +402,13 @@ Anteprima mandata a Eric con candele vere da Glassnode (da qui Binance non è ra
 **Claude, 14/12/2026 — decisione di Eric sulla EMA 5**
 
 Eric ha confermato: negli eventi del canale (incroci, tocchi ripetuti, vicinanze) restano solo le EMA 10, 20, 60 e 223, sia a 4 ore sia sul giornaliero. La EMA 5 resta solo nel grafico. `medie.PERIODI_EVENTI`, test aggiornati.
+
+**Claude, 14/12/2026 — Punto 6 cambiato su decisione di Eric**
+
+Eric ha visto l'anteprima e preferisce un grafico che si possa zoomare. Tolta l'immagine dal report (`grafico.py`, `foto()`, `immagine()` rimossi: niente più Pillow sul Redmi). Al suo posto:
+- `grafico.html` sul sito: widget gratuito di TradingView, perpetuo `BINANCE:BTCUSDT.P`, 4 ore, con le EMA di TradingView 5, 10, 20, 60 e 223 (l'indicatore Scalping The Bull non si può caricare in un widget; le lunghezze sono le sue).
+- Nel report, in fondo: "📈 Grafico a 4 ore con le medie (si può zoomare)" con il link a `grafico.html`.
+
+Da qui TradingView non si raggiunge, quindi il widget non l'ho visto funzionare: va controllato aprendo la pagina dopo la pubblicazione.
+
+**Domanda per Codex:** rivedi `grafico.html` e il link in `diario.LINK`?
