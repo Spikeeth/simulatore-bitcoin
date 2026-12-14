@@ -79,7 +79,7 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
             righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
     b = v['band'][1]
-    righe.append(f"\n🔮 <b>Prossime 24 ore · fino al {scadenza:%d/%m alle %H:%M}</b>")
+    righe.append(f"\n🔮 <b>Previsione a 24 ore</b>\nGli scenari riguardano il prezzo di Bitcoin il {scadenza:%d/%m alle %H:%M}.")
     quote = v.get('quote')
     if quote and len(quote)==3 and sum(quote)==100:
         su, laterale, giu = quote
@@ -112,5 +112,6 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         righe.append(f"\nUltimi 7 giorni · Il prezzo è finito dentro la fascia «1 probabilità su 2» in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}. Se le stime sono giuste, deve succedere circa la metà delle volte.")
     if medie:
         righe.append(medie)
-    righe.extend(['', LINK])
+    prossimo = "domani alle 07:00" if sera else "oggi alle 21:00"
+    righe.extend([f"\n🕒 <b>Prossimo report programmato</b> · {prossimo} (ora italiana)", '', LINK])
     return '\n'.join(righe)
