@@ -64,7 +64,8 @@ def test_incrocio_non_conta_come_tocco():
     ev = medie.eventi(candele(prezzi, alti=alti), '1d', 98)
     assert not any(e['tipo']=='tocco' for e in ev)
     eventi = [dict(tf='1d', n=n, candela=1, tipo='incrocio') for n in medie.PERIODI]
-    assert len(medie.nuovi(eventi, [])) == 4
+    assert [e["n"] for e in medie.nuovi(eventi, [])] == [223]
+    assert medie.nuovi(eventi[:1], []) == []
 
 
 def test_soglie():

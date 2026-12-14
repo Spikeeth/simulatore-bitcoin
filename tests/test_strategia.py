@@ -56,7 +56,12 @@ def test_v2():
     giusto = dict(price=47600, verifica=dict(prezzo_base=47650, at=ora.isoformat(), quote=[30,40,30],
         band=[None,[45500,47000,47650,48300,49900]],
         analisi=dict(fase=dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490}))))
-    testo = 'Bitcoin a 47.650 $'
+    assert all(label in testo for label in ('🟢','🟡','🔴','Fascia centrale'))
+    prima=dict(at=(ora-timedelta(hours=14)).isoformat(),p0=105,fascia=[80,103,105,107,130])
+    confronto=diario.report_mattino(dict(r,verifica=dict(v,precedente=prima)))
+    assert 'sotto la fascia' in confronto and 'ancora aperta' in confronto
+    testo = 'Bitcoin a 47.650 $ Rialzo · 30% Laterale · 40% Ribasso · 30% Fascia centrale'
+    assert controlli.problemi(giusto,'Solo medie mobili','sera',ora)
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(minutes=5)) == []
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(hours=2))  # previsione vecchia
     assert controlli.problemi(dict(giusto, price=40000), testo, 'mattina', ora+timedelta(minutes=5))  # prezzi incoerenti

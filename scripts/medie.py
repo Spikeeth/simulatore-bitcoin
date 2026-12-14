@@ -90,28 +90,21 @@ def nuovi(tutti, gia):
     """Solo gli eventi non ancora scritti nel canale (stessa media, stesso tipo, stessa candela)."""
     scritti = set(gia)
     ordine = {'incrocio': 0, 'tocco': 1, 'vicino': 2}
-    candidati = [e for e in tutti if chiave(e) not in scritti]
-    return sorted(candidati, key=lambda e: (ordine[e['tipo']], -e['n'], e['tf'] != '1d'))[:4]
+    candidati = [e for e in tutti if e["n"] in PERIODI_EVENTI and chiave(e) not in scritti]
+    return sorted(candidati, key=lambda e: (ordine[e['tipo']], -e['n'], e['tf'] != '1d'))[:1]
 
 
 def frasi(ev, usd):
-    """Testo per chi non è esperto. Incroci prima, poi tocchi ripetuti, poi vicinanze. Massimo 4 righe."""
-    ordine = {'incrocio': 0, 'tocco': 1, 'vicino': 2}
-    ev = sorted(ev, key=lambda e: (ordine[e['tipo']], -e['n'], e['tf'] != '1d'))
-    righe = []
-    for e in ev:
-        nome = (f"media a {e['n']} giorni" if e['tf'] == '1d' else f"media a {e['n']} candele da 4 ore") + f" ({usd(e['media'])})"
+    """Una nota facoltativa, solo sul primo evento scelto per il canale."""
+    for e in nuovi(ev, []):
+        nome = f"EMA {e['n']} sulle candele {INTERVALLI[e['tf']]} ({usd(e['media'])})"
         if e['tipo'] == 'incrocio':
-            righe.append(f"• Bitcoin ha chiuso {'sopra' if e['verso'] == 'sopra' else 'sotto'} la {nome}: "
-                         + ('il prezzo l’ha superata verso l’alto.' if e['verso'] == 'sopra' else 'il prezzo l’ha rotta verso il basso.'))
+            frase = f"Bitcoin ha chiuso {e['verso']} la {nome}, cambiando lato rispetto alla chiusura precedente."
         elif e['tipo'] == 'tocco' and e['volte'] >= 2:
-            righe.append(f"• Bitcoin ha toccato la {nome} per la {e['volte']}ª volta nelle ultime {TOCCHI_FINESTRA} candele, senza superarla: "
-                         + ('per ora la media fa da pavimento.' if e['verso'] == 'sopra' else 'per ora la media fa da tetto.'))
+            frase = f"Bitcoin ha toccato la {nome} per la {e['volte']}ª volta nelle ultime {TOCCHI_FINESTRA} candele e ha chiuso {e['verso']} la media."
         elif e['tipo'] == 'vicino':
-            righe.append(f"• Bitcoin è a un passo dalla {nome}, {'appena sopra' if e['verso'] == 'sopra' else 'appena sotto'}: livello da guardare.")
-        if len(righe) == 4:
-            break
-    if not righe:
-        return ''
-    return ('\n📏 <b>Medie mobili</b> (prezzo medio delle ultime candele: molti trader le usano come riferimento, '
-            'per questo segnaliamo quando il prezzo le supera, le tocca più volte o ci arriva vicino)\n' + '\n'.join(righe))
+            frase = f"Bitcoin è vicino alla {nome}."
+        else:
+            continue
+        return '\n📏 <b>Sul grafico</b>\n' + frase
+    return ''

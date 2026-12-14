@@ -55,7 +55,19 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     if prima:
         data = datetime.fromisoformat(prima['at']).astimezone(ROMA)
         cambio = f"{100*(p/prima['p0']-1):+.1f}".replace('.', ',')
-        righe.append(f"Dal {data:%d/%m alle %H:%M} la variazione è stata del {cambio}%.")
+        righe.append(f"\n📊 <b>Dal report del {data:%d/%m} alle {data:%H:%M}</b>")
+        righe.append(f"Bitcoin è passato da {usd(prima['p0'])} a {usd(p)} ({cambio}%).")
+        fascia = prima.get('fascia')
+        if fascia and ora < datetime.fromisoformat(prima['at']) + timedelta(hours=24):
+            dove = 'sotto' if p < fascia[1] else 'sopra' if p > fascia[3] else 'dentro'
+            righe.append(f"Per ora il prezzo è {dove} la fascia prevista ({usd(fascia[1])}–{usd(fascia[3])}). La verifica a 24 ore è ancora aperta.")
+    else:
+        from html import escape
+        prezzo = next((row for g in r.get('groups', []) if g['name']=='Bitcoin'
+                       for row in g['rows'] if row[0]=='Prezzo'), None)
+        if prezzo:
+            righe.append(f"\n📊 <b>Andamento di Bitcoin</b>\n{escape(prezzo[2].split('. ')[0])}.")
+        righe.append("Manca un report precedente con invio confermato per il confronto.")
     c = v.get('ultime', {}).get('1')
     if c and c.get('fascia'):
         data = datetime.fromisoformat(c['at']).astimezone(ROMA)
@@ -65,12 +77,22 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         righe.append(f"Dopo 24 ore Bitcoin era a {usd(c['actual'])}, {dove} fascia in cui lo davamo con 1 probabilità su 2 ({usd(b[1])}–{usd(b[3])}).")
         if c['minimo'] < b[1] or c['massimo'] > b[3]:
             righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
-    # Richiesta di Eric: la posizione rispetto alle medie settimanali non si ripete a ogni report.
-    # Si scrivono solo incroci, tocchi ripetuti e avvicinamenti sulle medie giornaliere e da 4 ore (medie.py).
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
     b = v['band'][1]
-    righe.append(f"\n<b>Tra 24 ore · {scadenza:%d/%m alle %H:%M}</b>")
-    righe.append(f"1 probabilità su 2 che Bitcoin sia tra {usd(b[1])} e {usd(b[3])}. Nell’altra metà dei casi sarà sopra o sotto questa fascia.")
+    righe.append(f"\n🔮 <b>Prossime 24 ore · fino al {scadenza:%d/%m alle %H:%M}</b>")
+    quote = v.get('quote')
+    if quote and len(quote)==3 and sum(quote)==100:
+        su, laterale, giu = quote
+        basso, alto = usd(p*.99), usd(p*1.01)
+        righe.extend([
+            f"🟢 <b>Rialzo · {su}%</b> — oltre {alto}",
+            f"🟡 <b>Laterale · {laterale}%</b> — tra {basso} e {alto}",
+            f"🔴 <b>Ribasso · {giu}%</b> — sotto {basso}",
+        ])
+        if abs(su-giu) <= 5:
+            righe.append("Le probabilità di rialzo e ribasso sono vicine. Non emerge una direzione chiara.")
+        righe.append("<i>Stime del modello, ancora in verifica. Laterale significa entro ±1% dal prezzo di partenza.</i>")
+    righe.append(f"\n🎯 <b>Fascia centrale</b>\nIl modello stima 1 probabilità su 2 di chiudere le 24 ore tra {usd(b[1])} e {usd(b[3])}. Durante la giornata il prezzo può uscire dalla fascia e rientrare.")
     rapporto = v['analisi']['misure']['vol7_30']
     if rapporto and rapporto >= 1.25:
         righe.append("⚠️ Negli ultimi 7 giorni le oscillazioni sono state più forti del solito.")
@@ -90,5 +112,5 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         righe.append(f"\nUltimi 7 giorni · Il prezzo è finito dentro la fascia «1 probabilità su 2» in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}. Se le stime sono giuste, deve succedere circa la metà delle volte.")
     if medie:
         righe.append(medie)
-    righe.extend(['\n<i>La fascia riguarda il prezzo alla scadenza. Durante la giornata il prezzo può uscirne e rientrare: succede quasi tutti i giorni.</i>', LINK])
+    righe.extend(['', LINK])
     return '\n'.join(righe)

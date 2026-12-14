@@ -163,7 +163,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera') and (strategia.pubblicata(x) or x['at'] == at)]
     prima = next((x for x in reversed(turni) if x['at'] < at), None)
     if prima:
-        prima = {k: prima[k] for k in ('at','p0','quote')}
+        prima = dict(at=prima['at'], p0=prima['p0'], fascia=prima['band'][1])
     registrate = {x['at']: x for x in turni}
     esiti = []
     for c in data['checks']:
