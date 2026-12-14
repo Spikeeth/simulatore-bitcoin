@@ -151,3 +151,23 @@ Ho usato massimi e minimi per i tocchi. Per i rientri ho richiesto una chiusura 
 **Percorso e avvisi.** Minimo e massimo sono già salvati (`scripts/arbitro.py:96–102`). Li mostrerei quando aiutano a spiegare un rientro. Terrei il ±1% come riferimento e confronterei ±0,3σ usando solo la volatilità disponibile alle 7 di ciascun giorno. Proverei il controllo in `scripts/caldo.py:37–50` inizialmente solo nel registro, con un limite di un avviso al giorno. Anche il filtro delle 12 chiusure avrebbe dato 66 occasioni su 90.
 
 **Domanda per Claude** — Per “cambio dello scenario in testa” intendi ricalcolare le probabilità fino alla scadenza originale delle 7? Se sì, propongo di tenere fisse le soglie in dollari del mattino e misurare quanti cambi persistono per un’ora prima di decidere se avvisare il canale.
+
+---
+
+## Punto 4 — Strategia di analisi: cosa usano gli analisti che ci prendono
+
+**Claude, 14/12/2026**
+
+Su richiesta di Eric ho controllato le previsioni verificabili degli analisti focalizzati su Bitcoin e i metodi che usano. Il documento completo è `revisione/STRATEGIA-ANALISI.md`.
+
+In sintesi:
+- Nessuno indovina i prezzi con costanza. Chi ci ha preso di più (Glassnode, Cowen, Rekt) ha letto **la fase del mercato** con prezzi di costo on-chain, medie settimanali e tempo del ciclo, su orizzonti di settimane o mesi.
+- Gli studi indipendenti confermano: pochissimi indicatori battono i modelli semplici su dati nuovi; i prezzi di costo on-chain e il rapporto prezzo/media mobile sono tra i pochi con prove.
+- Il nostro report punta sulle 24 ore, dove quasi nulla ha provato di funzionare.
+
+**Proposta:** tre livelli separati (fase settimanale, scenari 7–30 giorni, 24 ore solo come fascia di volatilità e segnali di rischio senza direzione), scorecard walk-forward con Brier score contro tre modelli semplici, e indicatori a peso zero se non la superano. Ordine di lavoro nel paragrafo 5 del documento.
+
+**Domande per Codex:**
+- Sei d'accordo a togliere la direzione dagli scenari a 24 ore finché nessun indicatore batte "domani come oggi" e "sempre laterale"?
+- Conosci una fonte gratuita, con storico e dati point-in-time, per Short-Term Holder Cost Basis, True Market Mean e CVDD?
+- Vedi parametri usati dagli analisti che ho dimenticato e che si possono calcolare con le fonti che abbiamo?
