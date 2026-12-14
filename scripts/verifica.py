@@ -1,5 +1,5 @@
 """Proiezioni e archivio delle verifiche UTC."""
-import arbitro
+import arbitro, strategia
 from datetime import datetime, UTC
 import json, math, os, random
 from datetime import date, timedelta
@@ -51,6 +51,17 @@ def project(hist, p0, sig, days=21, n=4000, seed=1, prezzi24=None):
 
 def realized_sig(hist, n=30):
     r = returns(hist)[-n:]; return math.sqrt(sum(x*x for x in r)/len(r))
+
+def segna_pubblicata(at, eventi=()):
+    """Dopo l'invio nel canale: solo le previsioni pubblicate entrano nelle verifiche e nei punteggi."""
+    data = load()
+    for x in data.get('items', []):
+        if x['at'] == at:
+            x['pubblicata'] = True
+            x['eventi_ema'] = list(eventi)
+    with open(FILE + '.tmp', 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    os.replace(FILE + '.tmp', FILE)
 
 def load():
     if os.path.exists(FILE): return json.load(open(FILE))
@@ -113,10 +124,21 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     arbitro.verifica(data, datetime.now(UTC), get)
     data['checks'].sort(key=lambda c: c['fine'])
     stats = calibrate(data)
+    ora = datetime.now(UTC).replace(second=0, microsecond=0)
+    if turno:
+        p0 = float(arbitro.candele(get, ora, 1)[0][4])
+        if not math.isfinite(p0) or p0 <= 0:
+            raise ValueError('Prezzo Binance non valido')
+    today = ora.date().isoformat()
+    hist = [(d,p) for d,p in hist if d < today]
     sig = dvol/100/math.sqrt(365) if dvol else realized_sig(hist)
     import diario
     prezzi24 = []
     band = widen(project(hist, p0, sig, seed=int(p0), prezzi24=prezzi24), data['k90'], data['k50'])
+    # I nuovi orizzonti restano senza coefficienti fino alla validazione.
+    lungo = project(hist, p0, sig, days=90, seed=int(p0))
+    analisi = strategia.esperimento(hist, prezzi24, p0, sig, dvol, ohlc, today)
+    analisi['fasce'] = {'30': lungo[30], '90': lungo[90]}
     rev = review(data, ohlc, oi_hist, fund, events)
     if gt:
         tot = gt['long_liq'] + gt['short_liq']; mil = lambda x: f'{x/1e6:.1f} milioni $'.replace('.', ',') if x >= 1e6 else f'{x/1e3:.0f} mila $'
@@ -131,15 +153,14 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
             l = old_map.get(key)
             if l: rev.append(f"Ieri il gruppo più grande di {side} da liquidare su Hyperliquid era fra {fmt(l[0])} e {fmt(l[1])} ({num(l[2] if side == 'long' else l[3])} BTC fra i conti letti): il prezzo " + ('ci è arrivato.' if hit(l) else 'non ci è arrivato.'))
     if lm: data['map'] = {k: lm.get(k) for k in ('at', 'price', 'bigLong', 'bigShort', 'longBelow', 'shortAbove')}
-    ora = datetime.now(UTC).replace(second=0, microsecond=0)
     at = ora.isoformat()
-    nuova = dict(at=at, turno=turno, quote=diario.percentuali(prezzi24, p0), date=ora.date().isoformat(), p0=p0, sig=sig, band=band,
-                 scadenze={str(h): (ora+timedelta(days=h)).isoformat() for h in HORIZONS},
+    nuova = dict(analisi=analisi, at=at, turno=turno, quote=diario.percentuali(prezzi24, p0), date=ora.date().isoformat(), p0=p0, sig=sig, band=band,
+                 scadenze={str(h): (ora+timedelta(days=h)).isoformat() for h in (*HORIZONS, 30, 90)},
                  **arbitro.previsione(report, ora, data['checks']))
     if not data['items'] or data['items'][-1]['at'] != at:
         data['items'].append(nuova)
     corrente = data['items'][-1]
-    turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera')]
+    turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera') and (strategia.pubblicata(x) or x['at'] == at)]
     prima = next((x for x in reversed(turni) if x['at'] < at), None)
     if prima:
         prima = {k: prima[k] for k in ('at','p0','quote')}
@@ -147,7 +168,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     esiti = []
     for c in data['checks']:
         if c['h'] == 1 and c['at'] in registrate:
-            esiti.append(dict(c, favorito=diario.favorito(registrate[c['at']]['quote'])))
+            esiti.append(dict(c, fascia=registrate[c['at']]['band'][1]))
     ultime = {str(c['h']): c for c in data['checks'] if c['h'] != 1}
     if esiti:
         ultime['1'] = esiti[-1]
@@ -161,4 +182,4 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}
+    return {'analisi': corrente.get('analisi'), 'prezzo_base': corrente['p0'], 'punteggi': strategia.punteggi(data), 'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}

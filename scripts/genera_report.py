@@ -61,7 +61,7 @@ def bitcoin():
             ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
             ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.', 'neutral'],
             ['Giorno peggiore del mese', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
-    ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-3:]]
+    ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-22:]]
     return dict(price=round(price), ohlc=ohlc, series=[[d.isoformat(), round(c)] for d, _, _, c, *_ in days], drops=drops,
                 worstDay={'pct': drops[worst], 'date': last30[worst][0].isoformat()}, rows=rows)
 
@@ -278,26 +278,55 @@ PULSANTI = {'inline_keyboard': [[{'text': '👍 Utile', 'callback_data': 'fb:u'}
 def telegram(text):
     """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Senza le due chiavi non fa nulla."""
     token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
-    if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return
-    try: get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=2); print('Avviso inviato nel canale.')
-    except Exception as e: print('Avviso non inviato:', type(e).__name__)
+    if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return False
+    try:
+        risposta = get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=1)
+        return risposta.get('ok') is True
+    except Exception as e: print('Avviso non inviato:', type(e).__name__); return False
+
+def controllato(r, testo, turno=None):
+    """Regola di Eric: nessun messaggio esce senza controllo. Se qualcosa non torna non si invia e si riprova al giro dopo."""
+    import controlli, problemi
+    trovati = controlli.problemi(r, testo, turno)
+    problemi.esito(f"controllo prima dell'invio ({turno or 'avviso'})", '; '.join(trovati) or None, chi='report Bitcoin')
+    if trovati:
+        print('INVIO BLOCCATO:', ' | '.join(trovati))
+        return False
+    return True
 
 def avvisi(r, old_price, why):
-    leans = [row[3] for g in r['groups'] for row in g['rows'] if len(row) > 3]; up, down, mid = leans.count('up'), leans.count('down'), leans.count('neutral')
-    tilt = 'il ribasso' if down > up else 'il rialzo' if up > down else 'nessuna direzione'
+    def invia(testo):
+        if controllato(r, testo):
+            telegram(testo)
     note = '\n\n<i>Non sono consigli finanziari: sono dati messi in fila.</i>\n' + PAGE
     crossed = [l for l in r['levels'] if old_price > l['price'] >= r['price']]
-    for l in crossed: telegram(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
+    for l in crossed: invia(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
     if why.startswith('movimento'):
-        ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
+        ch = 100*(r['price']/old_price-1); invia(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}." + note)
     elif why in ('mattina', 'sera'):
         import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
-        telegram(diario.report_mattino(r, sera=why == 'sera'))
-        if '--prova' not in sys.argv: st[why] = datetime.now(ROME).date().isoformat(); json.dump(st, open(STATE, 'w'), indent=1)
+        import medie, problemi
+        try:
+            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']))
+            problemi.esito('Binance candele 1d e 4h (medie mobili)', None, chi='report Bitcoin')
+        except Exception as e:
+            tutti = []
+            problemi.esito('Binance candele 1d e 4h (medie mobili)', e, chi='report Bitcoin')
+        r['medie_eventi'] = medie.nuovi(tutti, st.get('medie_scritte', []))
+        testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd))
+        if not controllato(r, testo, why):
+            return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
+        if not telegram(testo):
+            return  # invio fallito: si riprova al prossimo giro
+        if '--prova' not in sys.argv:
+            st[why] = datetime.now(ROME).date().isoformat()
+            st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]
+            json.dump(st, open(STATE, 'w'), indent=1)
+            import verifica; verifica.segna_pubblicata(r['verifica']['at'], r['medie_eventi'])
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
-        telegram(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
+        invia(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)
 
 def extra(r):
     """Tre scenari plausibili a 7 giorni, dai movimenti passati di Bitcoin: la fascia centrale contiene metà dei casi, ognuno dei due lati un quarto."""
@@ -332,6 +361,19 @@ def due():
     return None
 
 if __name__ == '__main__':
+    if '--prova' in sys.argv:
+        import diario, verifica
+        with open(REPORT) as file:
+            esempio = json.load(file)
+        with open(HISTORY) as file:
+            storico = json.load(file)['p']
+        sera = '--sera' in sys.argv
+        esempio['verifica'] = verifica.update(
+            storico, [], esempio['price'], None, {}, None, [], datetime.now(UTC).date().isoformat(),
+            None, None, esempio, get, salva=False, turno='sera' if sera else 'mattina')
+        print('ANTEPRIMA · volatilità storica e ultima chiusura Binance disponibile')
+        print(diario.report_mattino(esempio, sera=sera))
+        sys.exit(0)
     if len(sys.argv) == 1 and os.getenv('FEEDBACK_ADMIN'):
         try:
             import anteprima

@@ -12,8 +12,9 @@ def esempio(cartella):
     hist = json.loads((cartella/'history.json').read_text())['p']
     v = r['verifica']
     prezzi = []
-    verifica.project(hist, r['price'], v['sig'], seed=int(r['price']), prezzi24=prezzi)
-    v['quote'] = diario.percentuali(prezzi, r['price'])
+    base = v.get('prezzo_base', r['price'])
+    verifica.project(hist, base, v['sig'], seed=int(base), prezzi24=prezzi)
+    v['quote'] = diario.percentuali(prezzi, base)
     data = datetime.fromisoformat(v['at']).astimezone(diario.ROMA)
     titolo = f"🧪 <b>Anteprima privata · dati del {data:%d/%m alle %H:%M}</b>\n\n"
     return titolo + diario.report_mattino(r, sera=data.hour >= 18)
