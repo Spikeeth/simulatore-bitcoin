@@ -8,8 +8,8 @@ Si usa la chiusura UTC fino a ieri. Origini dal 2020, distanti quanto l’orizzo
 
 Per ogni orizzonte h, soglia fissa 1% × √h e soglia dinamica 0,3 × volatilità giornaliera degli ultimi 30 giorni × √h. La volatilità è la radice della media dei rendimenti logaritmici al quadrato. Ogni esito usa la soglia dell’origine. Confrontare le frequenze passate con le frequenze condizionate a un parametro alla volta, aggiungendo un caso per classe. Parametri binari fissati prima della prova:
 
-- chiusura sopra la media delle ultime 50 domeniche concluse
-- pendenza della media a 50 settimane positiva su 4 settimane
+- chiusura sopra ciascuna media mobile semplice a 5, 10, 20, 60 e 223 settimane, valutata singolarmente sulle domeniche concluse
+- pendenza della media a 60 settimane positiva su 4 settimane
 - perdita dal massimo di 52 settimane superiore al 20%
 - volatilità a 7 giorni superiore a quella a 30 giorni
 
@@ -25,4 +25,4 @@ Brier multiclasse, skill rispetto alle frequenze storiche e intervallo percentil
 - `python3 tests/test_strategia.py` e `python3 tests/test_verifiche.py` simulano le scadenze.
 - `python3 scripts/genera_report.py --prova` richiede Binance e usa lo storico locale. Aggiungere `--sera` per il formato serale. Nessun invio o salvataggio.
 
-Sul campione chiuso il 13 dicembre 2026 sono disponibili 1077, 153, 35 e 11 finestre rispettivamente a 1, 7, 30 e 90 giorni. In nessuno dei 32 confronti il limite inferiore dell’intervallo di skill è positivo. A 7 giorni con soglia fissa la pendenza della media a 50 settimane dà +0,89% con intervallo da −0,29% a +2,08%. I dati storici possono essere stati rivisti. Nuovi segnali confermati a peso zero.
+Sul campione chiuso il 13 dicembre 2026 sono disponibili 1077, 153, 35 e 11 finestre rispettivamente a 1, 7, 30 e 90 giorni. Nei 40 confronti delle cinque medie il limite inferiore dell’intervallo di skill non supera mai zero. La fase è rialzista se chiusura > SMA5 > SMA10 > SMA20 > SMA60 > SMA223, ribassista con ordine inverso e mista negli altri casi. Il test valuta le singole medie. La fase combinata resta descrittiva.

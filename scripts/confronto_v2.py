@@ -5,7 +5,9 @@ from pathlib import Path
 from statistics import mean
 from math import log, sqrt
 from random import Random
-from strategia import fase, classe, brier
+from strategia import fase, classe, brier, PERIODI
+
+NOMI = [f"media{n}" for n in PERIODI] + ["pendenza60", "calo52", "vol7"]
 
 
 def campioni(hist):
@@ -20,13 +22,13 @@ def campioni(hist):
         if sett is None:
             continue
         v7, v30 = [sqrt(mean(x*x for x in rend[i-n:i])) for n in (7,30)]
-        yield d,p,v30,(sett['chiusura'] > sett['sma50'], sett['pendenza50'] > 0,
-                       sett['distanza52'] < -.2, v7 > v30)
+        sopra = [sett['chiusura'] > sett['medie'][str(n)] for n in PERIODI]
+        yield d,p,v30,(*sopra, sett['pendenza60'] > 0, sett['distanza52'] < -.2, v7 > v30)
 
 
 def confronto(dati, h, dinamica):
     base = [1,1,1]
-    gruppi = [[[1,1,1],[1,1,1]] for _ in range(4)]
+    gruppi = [[[1,1,1],[1,1,1]] for _ in NOMI]
     for i in range(0,len(dati)-h,h):
         d,p,sig,stati = dati[i]
         soglia = (.3*sig if dinamica else .01)*sqrt(h)
@@ -62,5 +64,5 @@ if __name__ == '__main__':
             righe = list(confronto(dati,h,dinamica))
             base,*altri = map(mean,zip(*righe))
             print(h,'dinamica' if dinamica else 'fissa',len(righe), 'Brier base',round(base,4))
-            for nome,x,(lo,hi) in zip(('media50','pendenza','calo52','vol7'),altri,intervallo(righe,h)):
+            for nome,x,(lo,hi) in zip(NOMI,altri,intervallo(righe,h)):
                 print(f'  {nome} {1-x/base:.2%} [{lo:.2%}, {hi:.2%}]')

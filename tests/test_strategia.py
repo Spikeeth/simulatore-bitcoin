@@ -12,6 +12,15 @@ from test_verifiche import get
 
 
 def test_v2():
+    oggi = datetime(2026,12,14).date()
+    giorni = [(oggi-timedelta(days=1, weeks=i)).isoformat() for i in reversed(range(223))]
+    crescente = list(zip(giorni, range(1,224)))
+    fase = strategia.fase(crescente, oggi)
+    assert fase['medie'] == {'5':221, '10':218.5, '20':213.5, '60':193.5, '223':112}
+    assert fase['fase'] == 'rialzista'
+    assert strategia.fase(crescente[1:], oggi) is None
+    assert strategia.fase(list(zip(giorni,range(223,0,-1))), oggi)['fase'] == 'ribassista'
+    assert strategia.fase([(d,100) for d in giorni], oggi)['fase'] == 'mista'
     hist = json.loads((root/'history.json').read_text())['p']
     r = dict(price=90,groups=[])
     ora = datetime(2026,12,14,6,3,tzinfo=UTC)

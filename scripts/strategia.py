@@ -3,29 +3,28 @@ from datetime import date, timedelta
 from statistics import mean
 from math import log, sqrt
 
-VERSIONE = '2.0.0'
+VERSIONE = '2.0.1'
+PERIODI = (5, 10, 20, 60, 223)
 HALVING = [date.fromisoformat(d) for d in ('2012-11-28','2016-07-09','2020-05-11','2024-04-20')]
 
 
 def fase(hist, oggi):
     domenica = oggi - timedelta(days=oggi.weekday()+1)
     prezzi = dict(hist)
-    settimane = [prezzi.get((domenica-timedelta(weeks=i)).isoformat()) for i in reversed(range(200))]
+    settimane = [prezzi.get((domenica-timedelta(weeks=i)).isoformat()) for i in reversed(range(max(PERIODI)))]
     if not all(settimane):
         return None
-    ema = mean(settimane[:21])
-    for p in settimane[21:]:
-        ema += (p-ema)/11
+    medie = {str(n): mean(settimane[-n:]) for n in PERIODI}
     p = settimane[-1]
-    breve, lunga = mean(settimane[-50:]), mean(settimane)
+    serie = [p, *medie.values()]
     nome = 'mista'
-    if p > breve > lunga:
+    if all(a > b for a,b in zip(serie, serie[1:])):
         nome = 'rialzista'
-    elif p < breve < lunga:
+    elif all(a < b for a,b in zip(serie, serie[1:])):
         nome = 'ribassista'
-    return dict(al=domenica.isoformat(), fase=nome, chiusura=p, sma50=breve, sma200=lunga,
-                sma20=mean(settimane[-20:]), ema21=ema, distanza52=p/max(settimane[-52:])-1,
-                pendenza50=breve/mean(settimane[-54:-4])-1,
+    return dict(al=domenica.isoformat(), fase=nome, chiusura=p, medie=medie,
+                distanza52=p/max(settimane[-52:])-1,
+                pendenza60=medie['60']/mean(settimane[-64:-4])-1,
                 giorni_halving=(domenica-max(d for d in HALVING if d <= domenica)).days)
 
 

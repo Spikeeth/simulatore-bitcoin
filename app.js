@@ -659,7 +659,13 @@ function chartText(c) { const p0 = () => MC.p0;
       el("p", {textContent:`Prezzo di riferimento ${usd(V.prezzo_base)} del ${new Date(V.at).toLocaleString("it-IT")}.`}),
       el("p", {textContent:`Fascia centrale del prezzo finale a 7 giorni ${intervallo(V.band[7])}. A 30 giorni ${intervallo(V.analisi.fasce[30])} (stima sperimentale).`})
     ];
-    if (fase) dettagli.push(el("p", {textContent:`Tendenza settimanale ${fase.fase} al ${fase.al}. Chiusura ${usd(fase.chiusura)}, media a 50 settimane ${usd(fase.sma50)}, a 200 settimane ${usd(fase.sma200)}.`}));
+    if (fase) {
+      dettagli.push(el("p", {textContent:`Tendenza settimanale ${fase.fase} al ${fase.al}. Chiusura ${usd(fase.chiusura)}.`}));
+      if (fase.medie) {
+        const valori = Object.entries(fase.medie).map(([n, prezzo]) => `${n} settimane ${usd(prezzo)}`);
+        dettagli.push(el("p", {textContent:"Medie mobili semplici · " + valori.join(" · ")}));
+      }
+    }
     lines.unshift(el("div",{className:"rev"},...dettagli));
   }
   if (V?.review?.length) lines.unshift(el("div",{className:"rev"},el("h3",{textContent:"Com’è andata ieri"}),el("ul",{},...V.review.map(t => el("li",{textContent:t})))));

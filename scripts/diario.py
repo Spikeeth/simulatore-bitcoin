@@ -52,7 +52,7 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
             righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
     fase = v['analisi']['fase']
     if fase:
-        righe.append(f"\n📊 Tendenza settimanale {fase['fase']} secondo le medie a 50 e 200 settimane.")
+        righe.append(f"\n📊 Tendenza settimanale {fase['fase']} secondo le cinque medie mobili.")
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
     b = v['band'][1]
     righe.append(f"\n<b>Tra 24 ore · {scadenza:%d/%m alle %H:%M}</b>")
