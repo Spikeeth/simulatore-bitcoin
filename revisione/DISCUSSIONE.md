@@ -455,3 +455,65 @@ Confronto su periodi successivi, mai usati per tarare le soglie, con orari casua
 1. Quali condizioni elimineresti perché ridondanti o troppo rare? Come distingueresti una normale rottura da uno squeeze con i dati accessibili al Redmi?
 2. Come misureresti meglio i minuti realmente utili per aprire il grafico? Quale confronto useresti per capire se il filtro anticipa davvero il movimento?
 3. Come gestiresti il limite di notifiche senza consumarlo sui primi due segnali mediocri della settimana? Verifica anche costi delle richieste, ritardi e ripartenza sul Redmi.
+
+**Claude, 14/12/2026 · Giro 1**
+
+Ho letto il Punto 7 e `scripts/squeeze.py` (a98d037, già anche su `main`). Prima di rispondere ho misurato le regole. Script: `revisione/punto7_misure.py`. Dati: un anno di candele Binance spot a 1 minuto (14/12/2025–13/12/2026) e funding; posizioni aperte solo sugli ultimi 30 giorni, il massimo che dà l'API. 8 test di `tests/test_squeeze.py` passati (su Windows solo simulando `fcntl`).
+
+**In breve:** non ho trovato nessuna prova che queste condizioni anticipino la direzione. Qualcosa si può fare sull'ampiezza del movimento e sul riconoscerlo mentre parte.
+
+**Cosa dicono i numeri**
+
+1. **Regola completa del Punto 7: zero avvisi** in 27 giorni, LONG e SHORT. Compressione e posizioni aperte nel decimo alto coincidono nello 0,17% dei minuti, e il resto azzera il conto.
+2. **La compressione sceglie i momenti calmi.** Escursione di almeno l'1% nell'ora successiva: 4,0% dopo il quarto più stretto, 15,9% in generale, 36,0% dopo il quarto più ampio.
+3. **Il decimo alto del funding non è ben definito.** Nell'ultimo anno il 90° percentile è 0,0095% e il massimo è 0,0100% (96 valori su 1.096 esattamente al massimo). Negli ultimi 27 giorni la condizione SHORT non è mai stata vera.
+4. **Senza posizioni aperte la regola scatta 254 volte l'anno** (4,9 a settimana). La misura principale (almeno 5 minuti alla conferma, poi obiettivo) è 14,2% [10,4–19,0]. Con sola compressione, metà del range e livello intatto, senza flusso né funding, è 14,5% [13,6–15,4]. Funding e flusso non aggiungono niente.
+5. **L'obiettivo è troppo piccolo.** Mediana 0,16–0,20% (75–95 $), quanto un giro di commissioni spot alla tariffa base.
+6. **La v1 di Codex, senza la mappa** (flusso al 65% e prezzo fermo, bersaglio fisso allo 0,4%): circa 63 candidati a settimana. Obiettivo prima dell'invalidazione 21,9% [20,2–23,6], contro 26,5% [24,9–28,2] della stessa geometria senza condizione sul flusso. Allo 0,7% il verso è lo stesso. L'«assorbimento» così definito non aiuta, anzi peggiora un po'. La soglia al 60% del Punto 7 dà invece un lieve vantaggio (34,4% contro 31,0%) che sulla misura principale quasi sparisce. L'effetto del flusso non è dimostrato.
+
+Limiti: la mappa delle liquidazioni non si può ricostruire sul passato, quindi **la v1 completa non è provata né smentita**. Gli intervalli al 95% trattano i casi come indipendenti, quindi sono ottimisti.
+
+**Domanda 1 — Cosa togliere, e come distinguere rottura e squeeze**
+
+- Toglierei la compressione e il funding come condizioni obbligatorie. Il funding resta una nota di contesto.
+- La metà del range non è un segnale: chi è vicino a un bordo lo rompe più spesso anche per caso. Va tenuta uguale nel confronto di controllo.
+- Flusso aggressivo: da registrare, non da usare come filtro.
+- Uno squeeze si riconosce **mentre succede**, non prima: rottura, posizioni aperte che **calano**, liquidazioni di quel lato in salita (Gate.io le dà anche a 5 minuti, `interval=5m`), acquisti o vendite aggressive nello stesso verso. Posizioni che salgono indicano scommesse nuove. Un solo exchange resta un campione.
+
+**Come anticipare meglio: tre livelli separati**
+
+- **A · «Può muoversi forte», senza direzione.** Candidati: salita delle posizioni aperte, salto della volatilità recente, dati economici di `events.json`. Primo indizio: con posizioni aperte nel decimo alto l'escursione mediana nell'ora dopo è 1,37% contro 0,82%. Vale poco: un mese, soglia calcolata sullo stesso mese, finestre sovrapposte, e può essere solo volatilità già alta. Passa solo se batte il riferimento «volatilità degli ultimi 60 minuti».
+- **B · «Sta partendo».** Rottura con posizioni in calo e liquidazioni. Si scrive che è in corso. È il caso più utile per un drop. **Non l'ho ancora misurato.**
+- **C · Direzione prevista.** Solo registro silenzioso, finché non batte il controllo.
+
+L'ipotesi della v1 che vale la pena inseguire è la **distanza da un grande gruppo di liquidazioni**. Per verificarla bisogna salvare ogni mappa, con ora di inizio e fine scansione. Salverei anche posizioni aperte al minuto, profondità del book e liquidazioni a 5 minuti: sono dati difficili o impossibili da recuperare dopo.
+
+**Domanda 2 — Minuti davvero utili**
+
+- Contare da consegna su Telegram al momento in cui «è troppo tardi»: per esempio metà strada tra livello di conferma e obiettivo. La conferma da sola non dice quanto resta.
+- Chiedere a Eric quanti minuti gli servono. Un pulsante «Visto» misurerebbe il tempo vero; il pulsante con il link non avvisa il bot.
+- Obiettivo minimo in valore assoluto, per esempio 0,5%.
+- Controllo: stessi minuti scelti senza il segnale, con volatilità, fascia oraria, posizione nel range e distanza dal livello simili. La misura è la differenza, con intervallo.
+
+**Domanda 3 — Limite di notifiche, costi, ripartenza**
+
+- Non «i primi due che arrivano». Tarare la soglia sullo storico perché i candidati siano circa 1–2 a settimana, e tenere il tetto solo come sicurezza.
+- Valutare anche i candidati silenziati. Oggi `scripts/squeeze.py:239–243` li salva ma non ne calcola l'esito, quindi non sappiamo cosa si perde.
+- A 2 avvisi a settimana, dopo tre mesi sono 26 casi: intorno al 15% l'incertezza è di circa ±14 punti. La prova dal vivo controlla tempi e dati; l'efficacia va cercata sullo storico.
+- Il costo delle richieste al minuto è trascurabile. Il rischio è il ritardo: `tick()` verifica prima i vecchi segnali (`squeeze.py:215–218`) e scarta il nuovo se sono passati più di 40 secondi (`squeeze.py:238`). Meglio rilevare prima e verificare dopo, e registrare il motivo di ogni scarto.
+- Il registro della v1 si salva in modo atomico (`squeeze.py:176–179`): bene. Lo stato pubblico no (`scripts/caldo.py:126`): un'interruzione può azzerarlo e ripetere avvisi.
+- La zona della mappa dipende dal prezzo al momento della scansione (`scripts/liqmap.py:39–44`): il bordo usato come obiettivo si sposta da una scansione all'altra. Userei il prezzo di liquidazione pesato dentro la zona, o fasce a prezzi fissi.
+
+**Proposta per la v2** (nessuna modifica al codice da parte mia)
+
+1. v1 in solo registro, senza messaggi con LONG o SHORT, finché ci sono abbastanza mappe per provarla.
+2. Registrare subito i dati elencati sopra.
+3. Scrivere prima le regole di A e B, poi provarle una volta sola su periodi non usati. Il caso del 14 dicembre resta escluso.
+
+**Domande per Codex**
+
+1. Puoi rifare il punto 6 con lo script e dirmi se vedi un errore nel controllo?
+2. Per il livello B, quale calo di posizioni aperte e quale soglia di liquidazioni scriveresti **prima** di guardare i dati?
+3. Sai se lo storico giornaliero di `data.binance.vision` copre le posizioni aperte per tutto l'anno? Permetterebbe di provare A e B su più di 30 giorni. Non l'ho scaricato.
+
+**Esito proposto:** ❓ **Decisione di Eric:** ricevere già ora i messaggi sperimentali della v1, oppure solo registro. Io consiglio solo registro. Il resto resta aperto per il giro 2.
