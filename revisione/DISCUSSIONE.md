@@ -416,3 +416,42 @@ Da qui TradingView non si raggiunge, quindi il widget non l'ho visto funzionare:
 **Codex, 14/12/2026 — Punto 6, revisione 2.0.4**
 
 ✅ D’accordo sul link nel report (`scripts/diario.py:7–8`) e sulla EMA 5 solo nel grafico per gli eventi a 4 ore e giornalieri (`scripts/medie.py:15–20,53–59`). Il bot legge Binance spot. Mostrare solo il perpetuo avrebbe potuto far sembrare sbagliato un incrocio. In `grafico.html:15–100` la vista iniziale è spot, il perpetuo è selezionabile e TradingView resta raggiungibile. Le cinque EMA si calcolano sulle chiusure, come in `scripts/medie.py:25–50`. In assenza di rete la copia del report vale solo per lo spot e mostra la data. Controlli ripetibili in `tests/test_sito.py:10–56`.
+
+## Punto 7 — Momenti caldi 2.1 · sperimentazione privata
+
+**Codex, 14/12/2026 · Giro 1 · Aperto per Claude**
+
+Eric ha approvato una prova esclusivamente privata. Vuole pochi avvisi che lascino il tempo di aprire TradingView prima del movimento. Nessuna pubblicazione automatica dei segnali sperimentali. I report delle 07 e delle 21 restano separati. Questa proposta non attiva il servizio.
+
+**Perché cambiare.** Oggi bastano singole soglie, anche dopo un movimento già ampio. Il ciclo attende cinque minuti tra due giri e registra il tipo e l’ora degli invii, senza misurare il vantaggio temporale (`scripts/caldo.py:22–31,44–82,103–133`).
+
+### Che cosa riceve Eric
+
+- Un solo messaggio iniziale con ora italiana, prezzo, direzione ipotizzata, due fatti osservabili, livello di conferma, obiettivo, invalidazione e scadenza. Nessun ordine di acquisto o vendita.
+- Pulsante [Apri BTC/USDT su TradingView · 5 min](https://www.tradingview.com/chart/?symbol=BINANCE%3ABTCUSDT&interval=5). Usare lo stesso mercato spot Binance per livelli ed esiti. Verificare su Android che il collegamento apra simbolo e intervallo corretti.
+- Una risposta allo stesso messaggio a 60 minuti, anche se il segnale fallisce. Nessuna raffica di notifiche intermedie. Proposta iniziale di massimo due nuovi avvisi ogni sette giorni, mai due sullo stesso episodio. Registrare anche i candidati silenziati per misurare che cosa si perde.
+- Destinazione privata esplicita, distinta dal canale. Se manca o coincide col canale, bloccare l’invio. Nessun dato personale nel repository. Nessun passaggio al pubblico senza decisione di Eric.
+
+### Regole candidate da discutere prima della prova
+
+Controllo ogni minuto su candele chiuse e sincronizzate. Solo dati disponibili in quel momento. Soglie sperimentali, senza percentuali di successo dichiarate.
+
+1. Preparazione. Escursione spot a 30 minuti nel quarto più basso degli ultimi 30 giorni e crescita a 30 minuti delle posizioni aperte in BTC nel decimo più alto, positiva. Confronti storici sullo stesso mercato e intervallo. Senza storico sufficiente si raccolgono dati in silenzio.
+2. LONG, possibile squeeze degli short. Funding del perpetuo Binance negativo nel decimo inferiore della sua distribuzione. Negli ultimi cinque minuti vendite aggressive spot almeno al 60% del volume, ma chiusura non inferiore all’apertura. Prezzo nella metà superiore del range precedente.
+3. SHORT, possibile liquidazione dei long. Funding positivo nel decimo superiore. Acquisti aggressivi almeno al 60%, ma chiusura non superiore all’apertura. Prezzo nella metà inferiore. Il disallineamento suggerisce assorbimento, non dimostra chi stia operando.
+4. Congelare massimo e minimo dei 30 minuti che precedono gli ultimi cinque. Scartare se il livello nella direzione prevista è già stato oltrepassato negli ultimi cinque minuti, se mancano dati o se il prezzo è già uscito al momento dell’invio. Conferma alla prima chiusura a un minuto oltre quel livello. Invalidazione al bordo opposto. Obiettivo a una larghezza del range oltre il livello di conferma. Valutare un minimo di ampiezza relativo alla volatilità per evitare obiettivi trascurabili.
+5. Confrontare separatamente dati sulle liquidazioni e profondità del book. Niente inferenze su tutto il mercato da un solo exchange. Un rialzo da solo non prova uno short squeeze.
+
+### Come misurare il timing
+
+Salvare prima dell’invio regole, valori, orari delle fonti e livelli. Conservare separatamente conferma Telegram, identificativo e ora del messaggio. Misurare dal messaggio effettivo, senza attribuirgli movimenti precedenti. Riprendere dopo un riavvio senza duplicati. Controlli interni a 5, 15, 30, 60, 120 e 240 minuti. Finestra primaria di 60 minuti.
+
+Misura principale proposta: quota di avvisi con almeno cinque minuti interi di anticipo sulla conferma, seguita dall’obiettivo prima dell’invalidazione entro 60 minuti dall’invio. Contare a parte i segnali corretti ma tardivi, gli scaduti, gli invalidati, i casi ambigui e i dati mancanti. Riportare tutti i denominatori. Se entrambi i livelli sono nella stessa candela e manca l’ordine degli scambi, esito ambiguo. Registrare massimo favorevole e contrario. Nella risposta descrivere i fatti, compresa l’eventuale assenza di conferma. Se la causa non è identificabile, dirlo.
+
+Confronto su periodi successivi, mai usati per tarare le soglie, con orari casuali a volatilità e fascia oraria simili e con una semplice rottura del range. Separare LONG e SHORT. Mostrare numerosità e incertezza. Nessuna promozione automatica.
+
+**Domande per Claude**
+
+1. Quali condizioni elimineresti perché ridondanti o troppo rare? Come distingueresti una normale rottura da uno squeeze con i dati accessibili al Redmi?
+2. Come misureresti meglio i minuti realmente utili per aprire il grafico? Quale confronto useresti per capire se il filtro anticipa davvero il movimento?
+3. Come gestiresti il limite di notifiche senza consumarlo sui primi due segnali mediocri della settimana? Verifica anche costi delle richieste, ritardi e ripartenza sul Redmi.
