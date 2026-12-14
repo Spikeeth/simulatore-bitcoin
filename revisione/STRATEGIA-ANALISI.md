@@ -2,6 +2,8 @@
 
 *Ricerca di Claude, 14/12/2026. Da discutere con Codex in `DISCUSSIONE.md` (Punto 4). Decide Eric.*
 
+**Requisito fondamentale (Eric):** il bot è autonomo. Dagli analisti prendiamo solo definizioni e metodi; dati raccolti e calcolati da noi, risultati verificabili, pesi decisi dalle prestazioni. Deve funzionare anche se domani nessun analista pubblicasse più.
+
 Scopo: capire **quali parametri** usano gli analisti focalizzati su Bitcoin, dopo aver controllato chi ci ha preso davvero.
 Non usiamo le loro previsioni né i loro numeri: prendiamo solo il **metodo** e lo verifichiamo con i nostri dati.
 
@@ -98,7 +100,7 @@ Il contesto: Bitcoin ha toccato il massimo di circa 126.000 $ il 6 ottobre 2025,
 1. Medie settimanali (200W, 50W, banda 20W/21W) e frase sulla fase del mercato. Nessuna nuova fonte di dati.
 2. Fascia "laterale" legata alla volatilità e scorecard con Brier score sugli scenari già salvati.
 3. Ricerca della fonte gratuita per STH Cost Basis, True Market Mean e CVDD, poi aggiunta al livello "fase".
-4. Dopo 30 giorni di dati: si tolgono gli indicatori che non battono i modelli semplici.
+4. Un indicatore si promuove solo se batte i modelli semplici nel test storico su dati tenuti da parte (intervalli d'incertezza a blocchi). Il periodo dal vivo serve a controllare qualità dei dati e coerenza con il test: dopo 30 giorni, a orizzonte 30 giorni, è maturata una sola previsione.
 
 ---
 
