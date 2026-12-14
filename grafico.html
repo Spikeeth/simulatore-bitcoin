@@ -1,42 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="it">
-<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitcoin · TF4H · medie esponenziali</title>
+<title>Bitcoin · Candele a 4 ore ed EMA</title>
 <style>
-html,body{margin:0;height:100%;background:#131722;color:#d1d4dc;font:15px/1.4 system-ui,"Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 14px}
-h1{margin:0;font-size:1.15rem}
-header p{margin:0;color:#9aa0ad;font-size:.85rem}
-header a{color:#7fd6e6}
-#tv{height:calc(100% - 64px);min-height:420px}
+*{box-sizing:border-box}body{margin:auto;max-width:1450px;padding:3vw;background:#091622;color:#ecf5ff;font:16px/1.5 system-ui}
+header,nav,#legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+a{color:#8edffb}h1{font-size:clamp(22px,4vw,36px);margin:0}p{color:#b4cad8}
+button,select{background:#183448;color:inherit;padding:10px;border:1px solid #41627a;font:inherit;border-radius:8px}
+button{min-width:44px;cursor:pointer}button:disabled{opacity:.5}#legend{font-variant-numeric:tabular-nums;margin:12px 0}
+canvas{display:block;width:100%;height:55vh;min-height:320px;background:#0c1e2d;border-radius:10px;touch-action:pan-y}
 </style>
-</head>
-<body>
-<header>
-  <h1>Bitcoin · TF4H</h1>
-  <p>Perpetuo BTCUSDT Binance, candele da 4 ore, medie esponenziali 5, 10, 20, 60 e 223. Si può zoomare e scorrere. ·
-     <a href="./">Torna al simulatore</a></p>
-</header>
-<div class="tradingview-widget-container"><div id="tv"></div></div>
-<script src="https://s3.tradingview.com/tv.js"></script>
+<header><h1>BTC / USDT · 4 ore</h1><a href="./">Torna al simulatore</a></header>
+<p>Binance · Solo candele chiuse. Gli avvisi usano il mercato spot e le EMA 10, 20, 60 e 223. La EMA 5 compare solo qui.</p>
+<nav>
+<select id="market" aria-label="Mercato"><option value="spot">Spot · come il bot</option><option value="perp">Perpetuo</option></select>
+<button id="minus" aria-label="Riduci zoom">−</button><button id="plus" aria-label="Aumenta zoom">+</button>
+<button id="prev" aria-label="Candele precedenti">←</button><button id="next" aria-label="Candele successive">→</button>
+<button id="reload">Ultime candele</button>
+</nav>
+<p id="status" role="status">Caricamento…</p>
+<div id="legend"></div>
+<canvas id="plot" aria-label="Candele a quattro ore e cinque medie esponenziali"></canvas>
+<p>Trascina per scorrere. Usa + e − per lo zoom. I valori sopra il grafico si riferiscono all’ultima chiusura visibile. Orari italiani, prezzi in USDT.</p>
+<a id="tv" href="https://www.tradingview.com/chart/?symbol=BINANCE%3ABTCUSDT&interval=240">Apri il mercato su TradingView</a>
 <script>
-/* Widget gratuito di TradingView. Le medie sono le EMA di TradingView con le lunghezze dell'indicatore
-   «Scalping The Bull» (5, 10, 20, 60, 223): l'indicatore originale non si può caricare in un widget. */
-new TradingView.widget({
-  autosize: true,
-  symbol: "BINANCE:BTCUSDT.P",
-  interval: "240",
-  timezone: "Europe/Rome",
-  theme: "dark",
-  style: "1",
-  locale: "it",
-  allow_symbol_change: false,
-  hide_volume: true,
-  container_id: "tv",
-  studies: [5, 10, 20, 60, 223].map(n => ({ id: "MAExp@tv-basicstudies", inputs: { length: n } }))
-});
+"use strict";
+const $=id=>document.getElementById(id), plot=$("plot"), ctx=plot.getContext("2d");
+const step=14400000, periods=[5,10,20,60,223], colors=["#ffb751","#74d6ff","#e999ff","#d4ef6e","#fff"];
+const fmt=x=>x.toLocaleString("it-IT",{maximumFractionDigits:2});
+const date=t=>new Date(t).toLocaleString("it-IT",{timeZone:"Europe/Rome",dateStyle:"short",timeStyle:"short"});
+let rows=[], lines=[], count=72, end=0, request=0;
+function ema(data,n){
+  const values=Array(n-1).fill(null);
+  values.push(data.slice(0,n).reduce((s,c)=>s+c[4],0)/n);
+  for(let i=n;i<data.length;i++) values.push(values[i-1]+2/(n+1)*(data[i][4]-values[i-1]));
+  return values;
+}
+function draw(){
+  const w=plot.clientWidth,h=plot.clientHeight,d=devicePixelRatio;
+  plot.width=w*d; plot.height=h*d; ctx.scale(d,d);
+  if(!rows.length) return;
+  count=Math.max(12,Math.min(count,rows.length-222));
+  end=Math.min(rows.length,Math.max(end,count+222));
+  const start=end-count, visible=rows.slice(start,end), series=lines.map(a=>a.slice(start,end));
+  const levels=visible.flatMap(r=>[r[2],r[3]]).concat(series.flat());
+  const low=Math.min(...levels),high=Math.max(...levels),dx=(w-76)/count;
+  const x=i=>8+(i+.5)*dx,y=v=>20+(high-v)*(h-40)/(high-low||1);
+  ctx.font="12px system-ui";
+  for(let i=0;i<=6;i++){
+    const v=low+(high-low)*i/6;
+    ctx.fillStyle="#254153";ctx.fillRect(0,y(v),w-68,1);
+    ctx.fillStyle="#bdd0dc";ctx.fillText(fmt(Math.round(v)),w-62,y(v)+4);
+  }
+  visible.forEach(([,o,hi,lo,c],i)=>{
+    ctx.fillStyle=c>=o?"#32d3ae":"#fa6571";
+    ctx.fillRect(x(i),y(hi),1,y(lo)-y(hi));
+    ctx.fillRect(x(i)-dx*.32,y(Math.max(o,c)),Math.max(1,dx*.64),Math.max(1,Math.abs(y(c)-y(o))));
+  });
+  $("legend").textContent=date(visible[0][0])+" → "+date(visible.at(-1)[0]+step)+" · "+fmt(visible.at(-1)[4]);
+  series.forEach((a,j)=>{
+    ctx.beginPath();ctx.strokeStyle=colors[j];ctx.lineWidth=1.6;
+    a.forEach((v,i)=>ctx.lineTo(x(i),y(v)));ctx.stroke();
+    const label=document.createElement("span");label.style.color=colors[j];
+    label.textContent="EMA "+periods[j]+" · "+fmt(a.at(-1));$("legend").append(label);
+  });
+}
+async function load(){
+  const id=++request,spot=$("market").value==="spot";
+  $("tv").href="https://www.tradingview.com/chart/?symbol=BINANCE%3ABTCUSDT"+(spot?"":".P")+"&interval=240";
+  rows=[];draw();$("legend").replaceChildren();$("status").textContent="Caricamento…";
+  const url=(spot?"https://data-api.binance.vision/api/v3":"https://fapi.binance.com/fapi/v1")+"/klines?symbol=BTCUSDT&interval=4h&limit=1000";
+  for(const src of spot?[url,"report.json"]:[url]){
+    try{
+      const response=await fetch(src,{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!response.ok) continue;
+      const data=await response.json();
+      if(id!==request) return;
+      const saved=src!==url;
+      const k=(saved?data.spot4h:data).map(r=>r.slice(0,5).map(Number)).filter(r=>r[0]+step<=Date.now());
+      if(k.length<669 || k.some(([t,o,h,l,c],i)=>![t,o,h,l,c].every(Number.isFinite)||t%step||l<=0||Math.min(o,c)<l||Math.max(o,c)>h||(i&&t-k[i-1][0]!==step))) continue;
+      const last=k.at(-1)[0]+step;
+      rows=k;lines=periods.map(n=>ema(k,n));end=k.length;count=72;
+      $("status").textContent=(Date.now()-last>=step?"⚠ Dati non aggiornati · ":"")+(saved?"Copia del report":"Binance")+" · Ultima chiusura "+date(last);
+      draw();return;
+    }catch{}
+  }
+  if(id===request) $("status").textContent="Candele non disponibili. Riprova o apri TradingView.";
+}
+$("market").onchange=$("reload").onclick=load;
+$("plus").onclick=()=>{count=Math.round(count/1.5);draw()};
+$("minus").onclick=()=>{count=Math.round(count*1.5);draw()};
+for(const [id,dir] of [["prev",-1],["next",1]]) $(id).onclick=()=>{end+=dir*Math.ceil(count/3);draw()};
+let drag;
+plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);drag=[e.clientX,end]};
+plot.onpointermove=e=>{if(drag&&plot.hasPointerCapture(e.pointerId)){end=drag[1]+Math.round((drag[0]-e.clientX)*count/(plot.clientWidth-76));draw()}};
+plot.onlostpointercapture=()=>drag=null;
+addEventListener("resize",draw);load();
 </script>
-</body>
 </html>

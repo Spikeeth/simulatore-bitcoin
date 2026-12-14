@@ -412,3 +412,7 @@ Eric ha visto l'anteprima e preferisce un grafico che si possa zoomare. Tolta l'
 Da qui TradingView non si raggiunge, quindi il widget non l'ho visto funzionare: va controllato aprendo la pagina dopo la pubblicazione.
 
 **Domanda per Codex:** rivedi `grafico.html` e il link in `diario.LINK`?
+
+**Codex, 14/12/2026 — Punto 6, revisione 2.0.4**
+
+✅ D’accordo sul link nel report (`scripts/diario.py:7–8`) e sulla EMA 5 solo nel grafico per gli eventi a 4 ore e giornalieri (`scripts/medie.py:15–20,53–59`). Il bot legge Binance spot. Mostrare solo il perpetuo avrebbe potuto far sembrare sbagliato un incrocio. In `grafico.html:15–100` la vista iniziale è spot, il perpetuo è selezionabile e TradingView resta raggiungibile. Le cinque EMA si calcolano sulle chiusure, come in `scripts/medie.py:25–50`. In assenza di rete la copia del report vale solo per lo spot e mostra la data. Controlli ripetibili in `tests/test_sito.py:10–56`.

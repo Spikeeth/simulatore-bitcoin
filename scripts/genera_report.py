@@ -36,7 +36,6 @@ def it(n, dec=0):
     return ('−' if n < 0 else '') + s
 usd = lambda n: it(round(n)) + ' $'
 sign = lambda n, dec=0: ('+' if n > 0 else '') + it(n, dec)
-art = lambda n: ("l’" if str(n).startswith('8') or n in (11, 1) else 'il ') + it(n)
 giorno = lambda d: f'{d.day} {MESI[d.month-1]}'
 
 def bitcoin():
@@ -50,17 +49,19 @@ def bitcoin():
     hist = get('https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD&frequency=1d&start_time=2015-01-01&page_size=10000')['data']
     pts = [[r['time'][:10], round(float(r['PriceUSD']), 2 if float(r['PriceUSD']) < 100 else 0)] for r in hist]
     known = {d for d, _ in pts}; pts += [[d.isoformat(), round(c)] for d, _, _, c, *_ in days if d.isoformat() not in known]
+    pts = [x for x in pts if x[0] < datetime.now(UTC).date().isoformat()]
     json.dump({'source': 'Coin Metrics e Binance, chiusure giornaliere in dollari', 'p': sorted(pts)}, open(HISTORY, 'w'), separators=(',', ':'))
     top = max(hist, key=lambda r: float(r['PriceUSD']))
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
     if price > tp: tp, td = price, days[-1][0]
+    periodo = ' in 24 ore. '
     try: d1 = float(get('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT')['priceChangePercent'])
-    except Exception as e: d1 = 100*(price/prev-1); AVVISI.append(f'Binance 24 ore non letto ({type(e).__name__}): variazione calcolata dalla chiusura di ieri')
+    except Exception as e: periodo = ' dalla chiusura di ieri. '; d1 = 100*(price/prev-1); AVVISI.append(f'Binance 24 ore non letto ({type(e).__name__}): variazione calcolata dalla chiusura di ieri')
     wd = drops[worst]
-    rows = [['Prezzo', usd(price), sign(d1, 1) + '% in 24 ore. ' + ('Nel breve il prezzo sale.' if d1 > 2 else 'Nel breve il prezzo scende.' if d1 < -2 else 'Poco mosso rispetto a ieri.'), 'up' if d1 > 2 else 'down' if d1 < -2 else 'neutral'],
-            ['Dal massimo', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
-            ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Livello da tenere d’occhio: se viene rotto, spesso si scende ancora.', 'neutral'],
-            ['Giorno peggiore del mese', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
+    rows = [['Prezzo', usd(price), sign(d1, 1) + '%' + periodo + ('Nel breve il prezzo sale.' if d1 > 2 else 'Nel breve il prezzo scende.' if d1 < -2 else 'Poco mosso rispetto a ieri.'), 'up' if d1 > 2 else 'down' if d1 < -2 else 'neutral'],
+            ['Dal massimo giornaliero rilevato' if td == days[-1][0] else 'Dalla massima chiusura giornaliera', sign(round(100*(price/tp-1))) + '%', f'{usd(tp)}, {giorno(td)} {td.year}. Dice quanto è lontano il record, non dove andrà.', 'neutral'],
+            ['Minimo recente', usd(low[2]), giorno(low[0]) + '. Minimo osservato negli ultimi 30 giorni, inclusa la giornata in corso.', 'neutral'],
+            ['Calo maggiore degli ultimi 30 giorni', '−' + it(round(wd)) + '%', giorno(last30[worst][0]) + ', dall’apertura al minimo. ' + ('Cali così forti in un giorno mostrano un mercato nervoso.' if wd >= 8 else 'Nessun crollo forte nell’ultimo mese.'), 'down' if wd >= 8 else 'neutral']]
     ohlc = [{'d': d.isoformat(), 'o': o, 'l': l, 'c': c, 'h': h} for d, o, l, c, h in days[-22:]]
     return dict(price=round(price), ohlc=ohlc, series=[[d.isoformat(), round(c)] for d, _, _, c, *_ in days], drops=drops,
                 worstDay={'pct': drops[worst], 'date': last30[worst][0].isoformat()}, rows=rows)
@@ -209,19 +210,15 @@ def build(force=False, turno=None):
             if row[0] == 'Prezzo medio del mercato': row[3] = 'neutral'
             if row[0] == 'Prezzo diviso media': m = r['price']/r['realized']; row[1] = it(m, 2); row[3] = 'up' if m < 1 else 'down' if m > 2.5 else 'neutral'
     P, M = r['price'], r['realized']; gap = 100*(1-P/M)
-    if P < M:
-        r['headline'] = f'Bitcoin vale il {it(round(gap))}% in meno di quanto il mercato lo ha pagato in media'
-        r['summary'] = f'Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media {usd(M)}. Oggi vale {usd(P)}, {art(round(gap))}% in meno. Dal 2012 è successo in cinque ribassi: spesso è stata una buona zona, ma quasi mai il punto più basso.'
-    else:
-        r['headline'] = f'Bitcoin vale il {it(round(-gap))}% in più di quanto il mercato lo ha pagato in media'
-        r['summary'] = f'Tutti insieme, i possessori di Bitcoin nel mondo lo hanno pagato in media {usd(M)}. Oggi vale {usd(P)}, {art(round(-gap))}% in più. Gli ingressi proposti sono sotto la media: entrerebbero solo con un ribasso.'
+    r['headline'] = f'Bitcoin a {usd(P)} al momento del report'
+    r['summary'] = f'Prezzo realizzato {usd(M)}. Scostamento di Bitcoin {sign(-gap, 1)}%. Il prezzo realizzato stima il valore medio a cui i bitcoin si sono mossi per l’ultima volta.'
     pro, con = [], []
-    (pro if P < M else con).append('Prezzo sotto la media pagata dal mercato: dal 2012 solo in cinque ribassi.' if P < M else f'Prezzo sopra la media pagata dal mercato del {it(round(-gap))}%.')
+    (pro if P < M else con).append('Prezzo sotto la media pagata dal mercato.' if P < M else f'Prezzo sopra la media pagata dal mercato del {it(round(-gap))}%.')
     if 'Leva nel mercato' in got:
         f = got['Leva nel mercato']['fund']; c = got['Leva nel mercato']['change']
         if f <= 0: pro.append('Funding a zero o negativo: poca euforia, molti scommettono al ribasso.')
         elif f > 0.00003: con.append('Funding alto: molti pagano per stare al rialzo, segno di euforia.')
-        else: pro.append('Funding basso: pochi pagano per stare al rialzo, quindi poca euforia.')
+        else: pro.append('Il costo orario per mantenere una posizione long è basso.')
         if c is not None and c > 10: con.append(f'Le posizioni aperte con la leva sono cresciute del {it(round(c))}% in un mese: più rischio di chiusure forzate.')
     if 'Borsa americana' in got:
         s = got['Borsa americana']['sp']
@@ -237,7 +234,7 @@ def build(force=False, turno=None):
             for row in g['rows']:
                 if len(row) > 3 and row[3] in ('up', 'down') and len(pro)+len(con) < 8: (pro if row[3] == 'up' else con).append(f"{g['name']}, {row[0][0].lower() + row[0][1:]} {row[1]}: {row[2].split('. ')[-1].rstrip('.')[0].lower() + row[2].split('. ')[-1].rstrip('.')[1:]} (dato " + ('dell’' if giorno(date.fromisoformat(g['at'][:10]))[:2] in ('1 ','8 ','11') else 'del ') + giorno(date.fromisoformat(g['at'][:10])) + ").")
     r['pro'], r['con'] = pro or ['Nessun segnale chiaro a favore oggi.'], con or ['Nessun segnale chiaro contro oggi.']
-    r['unknown'] = ['Cinque ribassi sono pochi per parlare di probabilità.', 'Nei nostri test nessuna regola d’ingresso è risultata affidabile.', 'Il report è scritto da regole fisse sui numeri, non da una persona.']
+    r['unknown'] = ['Il prezzo realizzato non identifica un minimo di mercato.', 'Nei nostri test nessuna regola d’ingresso è risultata affidabile.', 'Il report è scritto da regole fisse sui numeri, non da una persona.']
     r['levels'] = [{'price': round(M*k/50)*50, 'ratio': k, 'why': w, 'after': a, 'low': l} for k, w, a, l in LEVELS]
     r['sources'] = 'Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.'
     r['extra'] = [{'at': e['update_at'], 'why': e['why']} for e in events if e['update_at'] > now.isoformat()]
@@ -257,7 +254,15 @@ def build(force=False, turno=None):
         r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv, turno=turno)
     except Exception as e: errors.append(f'verifica: {e}')
     if (r.get('verifica') or {}).get('vecchie'):
+        for lato in ('pro','con'):
+            r[lato] = [t for t in r[lato] if not any(t.startswith(nome+',') for nome in r['verifica']['vecchie'])] or ['Nessun altro segnale recente.']
         errors.append('Fonti escluse dai segnali per ritardo — ' + ', '.join(r['verifica']['vecchie']))
+    import medie
+    try:
+        chiuse4h = medie.chiuse(get, '4h')
+        r['spot4h'] = [[t, o, h, l, c] for t, h, l, c, o in chiuse4h]
+    except Exception as e:
+        errors.append(f'Candele del grafico a 4 ore: {e}')
     errors += AVVISI
     yb, bl = any('presi da Yahoo' in a for a in AVVISI), any('inflazione dal BLS' in a for a in AVVISI)
     if yb or bl:  # la riga delle fonti dice da dove vengono davvero i numeri di oggi
@@ -308,7 +313,7 @@ def avvisi(r, old_price, why):
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
         import medie, problemi
         try:
-            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']), )
+            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']))
             problemi.esito('Binance candele 1d e 4h (medie mobili)', None, chi='report Bitcoin')
         except Exception as e:
             tutti = []

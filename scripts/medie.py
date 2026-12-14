@@ -34,7 +34,7 @@ def ema(valori, n):
 
 
 def chiuse(get, intervallo, ora=None):
-    """Candele chiuse: (apertura ms, massimo, minimo, chiusura). L'ultima, ancora aperta, si scarta."""
+    """Candele chiuse: (apertura ms, massimo, minimo, chiusura, apertura). L'ultima, ancora aperta, si scarta."""
     ora = ora or datetime.now(UTC)
     k = get(URL.format(intervallo))
     # (apertura ms, massimo, minimo, chiusura, prezzo di apertura): il quinto valore serve solo al grafico
@@ -78,15 +78,8 @@ def eventi(candele, intervallo, prezzo):
     return out
 
 
-def leggi(get, prezzo, ora=None, candele=None):
-    """Eventi su 1d e 4h. Se 'candele' è un dizionario, ci lascia le candele lette (servono al grafico)."""
-    tutti = []
-    for intervallo in INTERVALLI:
-        k = chiuse(get, intervallo, ora)
-        if candele is not None:
-            candele[intervallo] = k
-        tutti += eventi(k, intervallo, prezzo)
-    return tutti
+def leggi(get, prezzo, ora=None):
+    return [evento for tf in INTERVALLI for evento in eventi(chiuse(get, tf, ora), tf, prezzo)]
 
 
 def chiave(e):

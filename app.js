@@ -185,9 +185,11 @@ function drawValue() { SVG = true; try {
 
 /* ---------- sezioni ---------- */
 const HOURS = 6; // dopo sei ore i dati veloci sono segnalati come vecchi
-const stale = g => g.fast && Date.now()-Date.parse(g.at) > HOURS*36e5;
+const stale = g => R.verifica?.vecchie?.includes(g.name) || !Number.isFinite(Date.parse(g.at)) ||
+  Date.now()-Date.parse(g.at) > (g.fast ? HOURS : 168)*36e5;
 function stamp(g) {
-  if (g.at.length === 10) return "Dato " + del(day(g.at).replace(/ \d{4}$/,"")); const d = new Date(g.at), z = {timeZone:"Europe/Rome"}, date = x => x.toLocaleDateString("it-IT",{...z,day:"numeric",month:"long"});
+  if (!g.at) return "Data non disponibile";
+  if (g.at.length === 10) return "Dato " + del(day(g.at)) + (stale(g) ? " · Da aggiornare" : ""); const d = new Date(g.at), z = {timeZone:"Europe/Rome"}, date = x => x.toLocaleDateString("it-IT",{...z,day:"numeric",month:"long"});
   return "Dato delle " + d.toLocaleTimeString("it-IT",{...z,hour:"2-digit",minute:"2-digit"}) + (date(d) === date(new Date()) ? "" : " " + del(date(d))) + ", ora italiana" + (stale(g) ? ". Da aggiornare" : "");
 }
 const LEAN = {up:"Spinge al rialzo", down:"Spinge al ribasso", neutral:"Neutro"};
@@ -195,17 +197,17 @@ function renderFx() { // il cambio usato, sempre dichiarato
   $("eur").checked = S.eur; const n = $("fx-note"); n.hidden = !S.eur;
   n.textContent = !FX.rate ? "Cambio euro non disponibile in questo momento." : "Cambio usato: 1 € = " + it(FX.rate,4) + " $" + (FX.live ? ", dal vivo (Coinbase)." : ", " + FX.at + ".");
 }
-function renderBalance() { // il conto dei segnali di oggi, senza pesi nascosti
-  const all = R.groups.flatMap(g => g.rows.map(r => r[3]).filter(Boolean)), n = k => all.filter(x => x === k).length, up = n("up"), down = n("down"), mid = n("neutral"), b = $("balance");
+function renderBalance() { // conteggio descrittivo
+  const all = R.groups.filter(g=>!stale(g)).flatMap(g => g.rows.map(r => r[3]).filter(Boolean)), n = k => all.filter(x => x === k).length, up = n("up"), down = n("down"), mid = n("neutral"), b = $("balance");
   b.hidden = !all.length; if (!all.length) return; const tilt = down > up ? "il ribasso" : up > down ? "il rialzo" : null;
   b.replaceChildren(el("h2",{textContent:tilt ? "In questo report i dati pendono verso " + tilt : "In questo report i dati sono in equilibrio"}),
     el("div",{className:"bal"},...[["up",up],["neutral",mid],["down",down]].map(([k,v]) => el("span",{className:"lean "+k,style:"flex:"+Math.max(v,.4),textContent:v+" "+(k === "up" ? "al rialzo" : k === "down" ? "al ribasso" : "neutri")}))),
-    el("p",{textContent:"È il conto dei segnali qui sotto, ognuno vale uno. Alcuni guardano ai prossimi giorni, altri agli anni: per esempio il prezzo sotto la media del mercato conta soprattutto nel lungo periodo."}),
+    el("p",{textContent:"È il conto dei segnali recenti disponibili, ognuno vale uno. Alcuni guardano ai prossimi giorni, altri agli anni: per esempio il prezzo sotto la media del mercato conta soprattutto nel lungo periodo."}),
     el("p",{className:"disc",textContent:"Non è un consiglio finanziario né una previsione: sono dati oggettivi messi in fila. Il prezzo può andare in qualunque direzione."}),el("p",{},el("a",{href:"https://docs.google.com/forms/d/1zLb5lZsYXk9AWHCd1VU1kDZPLDFkEXeDhPR1Cf5trHk/viewform",target:"_blank",rel:"noopener",textContent:"Un dato non ti torna? Segnalalo"})));
 }
 function renderReport() {
-  const open = S.opened === R.updated, at = new Date(R.updated); $("water").textContent = "Linea bianca: media pagata dal mercato, " + usd(R.realized); $("when").textContent = "Dati delle " + at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) + " " + del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"})) + ", ora italiana";
-  $("r-title").textContent = R.headline; $("r-sum").textContent = sumText(); $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = sumText(); }
+  const open = S.opened === R.updated, at = new Date(R.updated); $("water").textContent = "Linea bianca: media pagata dal mercato, " + usd(R.realized); $("when").textContent = "Report delle " + at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) + " " + del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long",year:"numeric"})) + ", ora italiana";
+  $("r-title").textContent = R.headline; $("r-sum").textContent = R.summary; $("r-when").textContent = $("when").textContent; $("start").textContent = open ? "Rivedi l’analisi" : "Avvia l’analisi"; if (open) { $("headline").textContent = R.headline; $("summary").textContent = R.summary; }
   $("groups").replaceChildren(...R.groups.map(g => el("div",{className:stale(g) ? "old" : ""},el("h3",{},g.name,g.name === "On-chain" ? info("onchain","on-chain") : g.name.startsWith("ETF") ? info("etf","un ETF") : "",el("small",{textContent:stamp(g)})),el("dl",{},...g.rows.map(([a,b,c,l]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),l ? el("span",{className:"lean "+l,textContent:LEAN[l]}) : "",el("small",{textContent:c})))))));
   renderBalance();
   for (const k of ["pro","con","unknown"]) $(k).replaceChildren(...R[k].map(t => el("li",{textContent:t}))); $("sources").textContent = "Fonti: " + R.sources + (R.errors?.length ? " ⚠️ Non letto o sostituito in questo aggiornamento: " + R.errors.join("; ") + "." : "");
@@ -420,7 +422,7 @@ const GLOSS = {
   exchange:"Gli exchange sono i siti dove si comprano e vendono criptovalute, come Binance, Coinbase o Hyperliquid.",
   etf:"Fondi quotati in Borsa che comprano Bitcoin per i loro clienti. Se comprano, aumenta la domanda.",
   paura:"Indice da 0 a 100 che misura l’umore del mercato: vicino a 0 paura, vicino a 100 avidità.",
-  stablecoin:"Criptovalute che valgono sempre 1 dollaro, come USDT o USDC. Sono soldi pronti per comprare.",
+  stablecoin:"Criptovalute che puntano a mantenere il valore di 1 dollaro, come USDT o USDC. Sono soldi pronti per comprare.",
   dca:"DCA o PAC: compri la stessa cifra a intervalli regolari, qualunque sia il prezzo. Così il prezzo medio si spalma nel tempo.",
   onchain:"Dati presi direttamente dalla blockchain di Bitcoin: chi tiene le monete, a che prezzo le ha mosse, quante vanno sugli exchange."
 };
@@ -435,7 +437,10 @@ const TERMS = [[/^Prezzo medio del mercato|media pagata dal mercato/i,"realized"
 const termOf = name => TERMS.find(([r]) => r.test(name))?.[1];
 /* ---------- storico: prova sul passato e acquisto periodico ---------- */
 let HIST = null;
-async function loadHistory() { if (!HIST) { const r = await fetch("history.json",{cache:"no-store"}); if (!r.ok) throw 0; HIST = (await r.json()).p; } return HIST; }
+async function loadHistory() { if (!HIST) { const r = await fetch("history.json",{cache:"no-store"}); if (!r.ok) throw 0; const today = new Date().toISOString().slice(0,10);
+    const points = (await r.json()).p.filter(([date])=>date<today);
+    if(points.length<60 || points.some(([date,v],i)=>!good(v)||!Number.isFinite(Date.parse(date))||(i&&date<=points[i-1][0]))) throw Error("Storico non valido");
+    HIST=points; } return HIST; }
 const gapIn = (a,b) => { for (let i = 1; i < HIST.length; i++) { const d = (Date.parse(HIST[i][0])-Date.parse(HIST[i-1][0]))/864e5; if (d > 3 && HIST[i][0] > a && HIST[i-1][0] < b) return [HIST[i-1][0],HIST[i][0]]; } return null; };
 function line(svg, pts, base) { // linea semplice del valore nel tempo
   const W = svg.clientWidth || 600, H = svg.clientHeight || 160, vs = pts.map(p => p[1]), lo = Math.min(...vs,base), hi = Math.max(...vs,base), x = i => 4+(W-8)*i/Math.max(1,pts.length-1), y = v => H-18-(H-30)*(v-lo)/Math.max(1,hi-lo);
@@ -505,67 +510,69 @@ const busy = () => { const a = document.activeElement; return dragging || (a && 
 const ask = (url, body) => fetch(url,{cache:"no-store",signal:AbortSignal.timeout(8000),...(body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {})}).then(r => { if (!r.ok) throw 0; return r.json(); });
 let LIVE = {};
 /* Il riassunto del report usa il prezzo dal vivo, quando c’è. */
-function sumText() { if (!LIVE.price) return R.summary; const g = Math.round(100*Math.abs(1-LIVE.price/R.realized)), a = /^(8|11)$/.test(String(g)) ? "l’" + g : "il " + g;
-  return R.summary.replace(/Oggi vale [\d.]+\u00a0\$, (l’|il )\d+% in (meno|più)\./, "Adesso vale " + usd(Math.round(LIVE.price)) + ", " + a + "% in " + (LIVE.price < R.realized ? "meno" : "più") + "."); }
+
 let drawnAt = 0;
 const SOURCES = [["Coinbase","https://api.exchange.coinbase.com/products/BTC-USD/ticker",x => x.price],["Binance","https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT",x => x.price],["Kraken","https://api.kraken.com/0/public/Ticker?pair=XBTUSD",x => Object.values(x.result)[0].c[0]]];
 async function livePrice() { // prova le fonti una dopo l’altra: basta che una risponda
   for (const [name,url,get] of SOURCES) { try { const p = Number(get(await ask(url))); if (!good(p)) continue;
     price = p; LIVE.price = p; LIVE.src = name; LIVE.at = new Date(); if (!busy()) refresh(); renderLive();
-    if (S.opened) { $("summary").textContent = sumText(); $("r-sum").textContent = sumText(); }
+
     $("livep").textContent = "Prezzo dal vivo: " + usd(p) + ", alle " + LIVE.at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"}) + " (" + name + ")";
     if (S.opened && !$("start").disabled && Math.abs(p/(drawnAt || 1)-1) > .001) { drawnAt = p; drawDive(); }
     if (S.eur) ask("https://api.exchange.coinbase.com/products/BTC-EUR/ticker").then(x => { const e = Number(x.price); if (good(e)) { const was = FX.rate; FX = {rate:p/e, at:"", live:true}; if (!was) render(); renderFx(); } }).catch(() => {});
     return; } catch {} }
+  delete LIVE.price; price=R.price; renderLive(); if(!busy()) refresh();
   $("livep").textContent = "Prezzo dal vivo non disponibile: uso quello del report.";
 }
 async function liveMarket() {
-  const all = await Promise.allSettled([ask("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"), ask("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"}), ask("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" + Date.now() + "&start_timestamp=" + (Date.now()-864e5)), ask("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit=25"), ask("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=25"), ask("https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1"), ask("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=25"), ask("https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=1h&limit=4"), ask("https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=24")]);
+  const all = await Promise.allSettled([ask("https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"), ask("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"}), ask("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" + Date.now() + "&start_timestamp=" + (Date.now()-864e5)), ask("https://fapi.binance.com/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit=25"), ask("https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=25"), ask("https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1"), ask("https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1"), ask("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=25"), ask("https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=1h&limit=4"), ask("https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=24")]);
+  LIVE = {price:LIVE.price, src:LIVE.src, at:LIVE.at};
   const [bn, hl, dv, boi, yoi, bls, btop, yls, kl, tk, gt] = all, ok = r => r.status === "fulfilled" ? r.value : null, ts = Date.now();
   { const b = ok(boi), y = ok(yoi)?.result?.list, k = ok(kl); LIVE.oiAt = ts;
-    if (Array.isArray(b) && b.length) { LIVE.oiB = Number(b.at(-1).sumOpenInterest); LIVE.oiB0 = Number(b[0].sumOpenInterest); LIVE.oiBt = Number(b.at(-1).timestamp); }
-    if (y?.length) { LIVE.oiY = Number(y[0].openInterest); LIVE.oiY0 = Number(y.at(-1).openInterest); }
-    if (Array.isArray(k) && k.length > 1) LIVE.px24 = 100*(Number(k.at(-1)[4])/Number(k[0][1])-1);
-    const g = ok(bls)?.[0], t = ok(btop)?.[0], yy = ok(yls)?.result?.list?.[0];
-    { const t = ok(tk); if (Array.isArray(t) && t.length) { const b = t.reduce((s,x) => s+Number(x.buyVol),0), se = t.reduce((s,x) => s+Number(x.sellVol),0); if (b+se > 0) LIVE.taker = {r:b/(b+se), at:Number(t.at(-1).timestamp)}; } }
-    { const g = ok(gt); if (Array.isArray(g) && g.length) LIVE.liq = {l:g.reduce((s,x) => s+Number(x.long_liq_usd_new ?? x.long_liq_usd ?? 0),0), s:g.reduce((s,x) => s+Number(x.short_liq_usd_new ?? x.short_liq_usd ?? 0),0), h:g.length, at:g.at(-1).time*1000, big:g.reduce((a,x) => Number(x.long_liq_usd_new ?? 0)+Number(x.short_liq_usd_new ?? 0) > Number(a.long_liq_usd_new ?? 0)+Number(a.short_liq_usd_new ?? 0) ? x : a, g[0])}; }
+    if (Array.isArray(b) && b.length && ts-Number(b.at(-1).timestamp)<7200000) { LIVE.oiB = Number(b.at(-1).sumOpenInterest); LIVE.oiB0 = b.length===25 ? Number(b[0].sumOpenInterest) : null; LIVE.oiBt = Number(b.at(-1).timestamp); }
+    if (y?.length && ts-Number(y[0].timestamp)<7200000) { LIVE.oiY = Number(y[0].openInterest); LIVE.oiY0 = y.length===25 ? Number(y.at(-1).openInterest) : null; }
+    if (Array.isArray(k) && k.length === 25 && ts-k.at(-1)[0]<3600000) LIVE.px24 = 100*(Number(k.at(-1)[4])/Number(k[0][4])-1);
+    const recent = x=>ts-Number(x?.timestamp)<7200000?x:null, g = recent(ok(bls)?.[0]), t = recent(ok(btop)?.[0]), yy = recent(ok(yls)?.result?.list?.[0]);
+    { const t = ok(tk); if (Array.isArray(t) && t.length===4 && ts-t.at(-1).timestamp<7200000) { const b = t.reduce((s,x) => s+Number(x.buyVol),0), se = t.reduce((s,x) => s+Number(x.sellVol),0); if (b+se > 0) LIVE.taker = {r:b/(b+se), at:Number(t.at(-1).timestamp)}; } }
+    { const g = ok(gt); if (Array.isArray(g)) g.sort((a,b)=>a.time-b.time); if(Array.isArray(g) && g.length && ts-g.at(-1).time*1000<7200000) LIVE.liq = {l:g.reduce((s,x) => s+Number(x.long_liq_usd_new ?? x.long_liq_usd ?? 0),0), s:g.reduce((s,x) => s+Number(x.short_liq_usd_new ?? x.short_liq_usd ?? 0),0), h:g.length, at:g.at(-1).time*1000, big:g.reduce((a,x) => Number(x.long_liq_usd_new ?? x.long_liq_usd ?? 0)+Number(x.short_liq_usd_new ?? x.short_liq_usd ?? 0) > Number(a.long_liq_usd_new ?? a.long_liq_usd ?? 0)+Number(a.short_liq_usd_new ?? a.short_liq_usd ?? 0) ? x : a, g[0])}; }
     LIVE.ls = {acc:g ? Number(g.longAccount) : null, top:t ? Number(t.longAccount) : null, by:yy ? Number(yy.buyRatio) : null, at:Number(g?.timestamp ?? yy?.timestamp ?? 0)}; }
   if (bn.status === "fulfilled") LIVE.binance = Number(bn.value.price);
   if (hl.status === "fulfilled") { const [m,c] = hl.value, i = m.universe.findIndex(a => a.name === "BTC"); if (i >= 0) { LIVE.fund = Number(c[i].funding); LIVE.oi = Number(c[i].openInterest); LIVE.hlAt = Date.now(); } }
-  if (dv.status === "fulfilled") { const d = dv.value.result?.data; if (d?.length) LIVE.dvol = Number(d.at(-1)[4]); }
+  if (dv.status === "fulfilled") { const d = dv.value.result?.data; if (d?.length && ts-d.at(-1)[0]<7200000 && good(Number(d.at(-1)[4]))) LIVE.dvol = Number(d.at(-1)[4]); }
   renderLive(); if (!BASE && R) BASE = snap();
 }
 function renderLive() { // una sezione in cima al report, solo con i dati che sono davvero arrivati
   const rows = [], it2 = (n,d) => n.toLocaleString("it-IT",{minimumFractionDigits:d,maximumFractionDigits:d});
   if (LIVE.price) rows.push(["Prezzo adesso",usd(LIVE.price),(LIVE.src ?? "Coinbase") + ", si aggiorna ogni 10 secondi.","neutral","Aggiornato alle " + LIVE.at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome"})]);
-  if (LIVE.price && LIVE.binance) { const pr = 100*(LIVE.price/LIVE.binance-1); rows.push(["Coinbase premium",(pr > 0 ? "+" : "")+it2(pr,3)+"%","Differenza fra il prezzo su Coinbase, dove comprano fondi e americani, e su Binance. " + (pr > .05 ? "Positivo: gli americani comprano di più." : pr < -.05 ? "Negativo: gli americani vendono di più." : "Quasi zero: nessuna spinta chiara."), pr > .05 ? "up" : pr < -.05 ? "down" : "neutral"]); }
-  if (LIVE.fund !== undefined) rows.push(["Funding, all’ora",it2(100*LIVE.fund,4)+"%","Hyperliquid. Quanto pagano quelli al rialzo a quelli al ribasso. " + (LIVE.fund < 0 ? "Sotto zero: paura, spesso un segnale contrario." : LIVE.fund > 3e-5 ? "Molto alto: euforia, spesso prima di un calo." : "Basso: né euforia né panico."), LIVE.fund < 0 ? "up" : LIVE.fund > 3e-5 ? "down" : "neutral"]);
+  if (LIVE.src==="Coinbase" && LIVE.price && good(LIVE.binance)) {
+    const pr=100*(LIVE.price/LIVE.binance-1);
+    rows.push(["Differenza Coinbase / Binance",it2(pr,3)+"%","Confronto fra BTC/USD e BTC/USDT. Anche lo scarto fra USDT e dollaro può incidere.","neutral"]);
+  }
+  if (Number.isFinite(LIVE.fund)) rows.push(["Funding orario",it2(100*LIVE.fund,4)+"%","Hyperliquid. "+(LIVE.fund<0?"Gli short pagano i long.":LIVE.fund>0?"I long pagano gli short.":"Nessun pagamento."),"neutral"]);
   const hm = t => new Date(t).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"});
   const oiParts = [["Binance",LIVE.oiB,LIVE.oiB0],["Bybit",LIVE.oiY,LIVE.oiY0],["Hyperliquid",LIVE.oi]].filter(x => x[1] > 0);
   if (oiParts.length) { const tot = oiParts.reduce((s,x) => s+x[1],0), both = oiParts.filter(x => x[2] > 0), d = both.length ? 100*(both.reduce((s,x) => s+x[1],0)/both.reduce((s,x) => s+x[2],0)-1) : null, px = LIVE.px24;
-    const lean = "neutral"; let why = "";
-    if (d != null && px != null) { const oiUp = d > 1, oiDn = d < -1, pUp = px > .5, pDn = px < -.5;
-      why = oiUp && pUp ? "Salgono insieme prezzo e posizioni: entrano nuovi long. Spinta al rialzo, ma con più long a leva sotto il prezzo cresce il rischio di una discesa veloce se gira." : oiUp && pDn ? "Il prezzo scende e le posizioni crescono: entrano nuovi short. Se il prezzo rimbalza, gli short chiusi di forza possono spingerlo su di colpo." : oiDn && pUp ? "Il prezzo sale mentre le posizioni calano: si stanno chiudendo gli short. Rialzo meno solido, spinto da chiusure." : oiDn && pDn ? "Prezzo e posizioni scendono insieme: si chiudono i long, anche liquidati. Spesso la pressione in vendita si sta scaricando." : "Posizioni quasi ferme: nessuna spinta chiara.";
-    }
-    rows.push(["Posizioni aperte con la leva",it2(tot,0)+" BTC",oiParts.map(x => x[0] + " " + it2(x[1],0)).join(", ") + (d != null ? `. In 24 ore: posizioni ${d >= 0 ? "+" : "−"}${it2(Math.abs(d),1)}%, prezzo ${px >= 0 ? "+" : "−"}${it2(Math.abs(px ?? 0),1)}%. ` + why : ". Più sono, più il prezzo può muoversi di colpo per chiusure forzate."),lean,"Aggiornato alle " + hm(LIVE.oiAt ?? LIVE.hlAt ?? Date.now()) + (LIVE.oiBt ? ", ultimo dato orario di Binance delle " + hm(LIVE.oiBt) : "")]); }
+    const lean = "neutral", why = "Le posizioni aperte da sole non indicano chi ha iniziato lo scambio.";
+
+    rows.push(["Posizioni aperte con la leva",it2(tot,0)+" BTC",oiParts.map(x => x[0] + " " + it2(x[1],0)).join(", ") + (d != null && px != null ? `. In circa 24 ore su ${both.map(x=>x[0]).join(" e ")}: posizioni ${d >= 0 ? "+" : "−"}${it2(Math.abs(d),1)}%, prezzo ${px >= 0 ? "+" : "−"}${it2(Math.abs(px ?? 0),1)}%. ` + why : ". Più sono, più il prezzo può muoversi di colpo per chiusure forzate."),lean,"Aggiornato alle " + hm(LIVE.oiAt ?? LIVE.hlAt ?? Date.now()) + (LIVE.oiBt ? ", ultimo dato orario di Binance delle " + hm(LIVE.oiBt) : "")]); }
   const L = LIVE.ls; if (L && (L.acc ?? L.by) != null) { const crowd = L.acc ?? L.by, top = L.top, p = x => it2(100*x,0) + "%";
     const lean = crowd > .65 ? "down" : crowd < .45 ? "up" : "neutral";
     rows.push(["Chi è long e chi è short",`${p(crowd)} long · ${p(1-crowd)} short`,
       `Conti sui futures: ${L.acc != null ? "Binance " + p(L.acc) + " long" : ""}${L.acc != null && L.by != null ? ", " : ""}${L.by != null ? "Bybit " + p(L.by) + " long" : ""}${top != null ? ". Grandi trader di Binance, per soldi: " + p(top) + " long" : ""}. ` + (crowd > .65 ? "La folla è molto sbilanciata al rialzo: tanti long con la leva hanno la liquidazione sotto il prezzo. Se scende, le chiusure forzate possono spingerlo ancora più giù." : crowd < .45 ? "La folla è sbilanciata al ribasso: tanti short hanno la liquidazione sopra il prezzo. Se sale, le chiusure forzate possono spingerlo ancora più su." : "Folla abbastanza equilibrata."),
       lean,(L.at ? "Dato orario delle " + hm(L.at) : "")]); }
-  if (LIVE.liq && LIVE.liq.l+LIVE.liq.s > 0) { const q = LIVE.liq, tot = q.l+q.s, lsh = q.l/tot, k$ = v => v >= 1e6 ? it(v/1e6,1) + " mln $" : it(Math.round(v/1e3),0) + " mila $", bh = q.big ? Number(q.big.long_liq_usd_new ?? 0) > Number(q.big.short_liq_usd_new ?? 0) ? "long" : "short" : "";
-    rows.push(["Liquidazioni nelle ultime 24 ore",k$(tot),`Gate.io, perpetuo BTC: chiusi di forza ${k$(q.l)} di long e ${k$(q.s)} di short. ` + (lsh > .7 ? "Hanno pagato soprattutto i long: il prezzo è sceso abbastanza da farli saltare." : lsh < .3 ? "Hanno pagato soprattutto gli short: il prezzo è salito abbastanza da farli saltare." : "Divise fra long e short: movimenti in entrambe le direzioni.") + (q.big ? ` L’ora peggiore è stata quella delle ${hm(q.big.time*1000)}, soprattutto ${bh}. È un solo exchange: gli importi totali del mercato sono più grandi, ma la proporzione è indicativa.` : ""),"neutral","Dato orario delle " + hm(q.at)]); }
+  if (LIVE.liq && LIVE.liq.l+LIVE.liq.s > 0) { const q = LIVE.liq, tot = q.l+q.s, lsh = q.l/tot, k$ = v => v >= 1e6 ? it(v/1e6,1) + " mln $" : it(Math.round(v/1e3),0) + " mila $", bh = q.big ? Number(q.big.long_liq_usd_new ?? q.big.long_liq_usd ?? 0) > Number(q.big.short_liq_usd_new ?? q.big.short_liq_usd ?? 0) ? "long" : "short" : "";
+    rows.push([`Liquidazioni · ${q.h} rilevazioni orarie`,k$(tot),`Gate.io, perpetuo BTC: chiusi di forza ${k$(q.l)} di long e ${k$(q.s)} di short. ` + (lsh > .7 ? "Hanno pagato soprattutto i long: il prezzo è sceso abbastanza da farli saltare." : lsh < .3 ? "Hanno pagato soprattutto gli short: il prezzo è salito abbastanza da farli saltare." : "Divise fra long e short: movimenti in entrambe le direzioni.") + (q.big ? ` L’ora peggiore è stata quella delle ${hm(q.big.time*1000)}, soprattutto ${bh}. È un solo exchange: gli importi totali del mercato sono più grandi, ma la proporzione è indicativa.` : ""),"neutral","Dato orario delle " + hm(q.at)]); }
   if (LIVE.taker) { const r = LIVE.taker.r, lean = r > .53 ? "up" : r < .47 ? "down" : "neutral"; rows.push(["Chi compra a mercato",pct(100*r) + " acquisti","Binance, perpetuo, ultime 4 ore: quota degli scambi fatti da chi compra subito al prezzo di mercato. " + (r > .53 ? "Prevalgono gli acquisti aggressivi." : r < .47 ? "Prevalgono le vendite aggressive." : "Acquisti e vendite quasi in pari."),lean,"Dato orario delle " + hm(LIVE.taker.at)]); }
   if (LIVE.dvol) { const day = LIVE.dvol/Math.sqrt(365); rows.push(["Volatilità attesa",it2(LIVE.dvol,0),"Deribit. Il mercato si aspetta movimenti di circa il " + it2(day,1) + "% al giorno. Con la leva, tieni la liquidazione ben più lontana.","neutral"]); }
   $("live").hidden = !rows.length; if (!rows.length) return;
   const map = el("p",{className:"map"},"Mappa delle liquidazioni del mercato, gratis ma solo da guardare: ",el("a",{href:"https://coinmarketcap.com/charts/liquidation-heatmap/",target:"_blank",rel:"noopener",textContent:"CoinMarketCap"})," o ",el("a",{href:"https://www.coinglass.com/pro/futures/LiquidationHeatMap",target:"_blank",rel:"noopener",textContent:"CoinGlass"}),". Le zone più chiare sono dove si chiuderebbero tante posizioni: il prezzo spesso ci passa.");
-  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Ora italiana. Ogni dato ha la sua ora sotto. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l,w]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c}),w ? el("small",{className:"when",textContent:w}) : null))),map);
+  $("live").replaceChildren(el("h3",{},"Adesso, dal vivo",el("small",{textContent:"Ora italiana. Le fonti non disponibili vengono omesse. Non entra nel conto dei segnali."})),el("dl",{},...rows.map(([a,b,c,l,w]) => el("div",{},el("dt",{},a,termOf(a) ? info(termOf(a),a.toLowerCase()) : ""),el("dd",{className:"num",textContent:b}),el("span",{className:"lean "+l,textContent:LEAN[l]}),el("small",{textContent:c}),w ? el("small",{className:"when",textContent:w}) : null))),map);
 }
 /* ---------- grafico a candele (perpetuo BTCUSDT di Binance) e ventaglio di 4.000 percorsi possibili ---------- */
 let CANDLES = {}, TF = "1d", MC = null;
 async function candles(tf) { if (CANDLES[tf]) return CANDLES[tf]; const n = tf === "1d" ? 90 : 120;
   for (const [u,src] of [[`https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=${tf}&limit=${n}`,"Binance, perpetuo BTCUSDT"],[`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${tf}&limit=${n}`,"Binance, spot BTCUSDT"]])
-    try { const k = await ask(u); if (Array.isArray(k) && k.length > 10) return CANDLES[tf] = {src, at:Date.now(), k:k.map(x => [x[0],+x[1],+x[2],+x[3],+x[4]])}; } catch {}
+    try { const k = await ask(u); if (Array.isArray(k) && k.length > 10 && Date.now()-k.at(-1)[0] < (tf==="1d"?86400000:14400000)) return CANDLES[tf] = {src, at:Date.now(), k:k.map(x => [x[0],+x[1],+x[2],+x[3],+x[4]])}; } catch {}
   return null; }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 /* Percorsi presi a pezzi di 3 giorni dai movimenti veri di Bitcoin dal 2022, senza tendenza (media zero) e riportati alla volatilità attesa di oggi (Deribit). */
@@ -640,25 +647,27 @@ function drawChart(c) {
   svg.ontouchend = () => { PINCH = null; };
   $("cv-zoom").hidden = false; $("cv-reset").disabled = !VIEW;
 }
-function chartText(c) { const p0 = () => MC.p0;
-  const b = MC.band[MC.days], b2 = MC.band[14], f = v => usd(Math.round(v/50)*50), pc = v => pct(v*100), lv = myLevels(), lines = [];
-  lines.push(el("p",{},`Fra 3 settimane: più probabile fra ${f(b[1])} e ${f(b[3])} (metà dei casi), meno frequente fino a ${f(b[0])} e ${f(b[4])} (9 casi su 10). Fuori da lì, casi rari: 1 su 10. Fra 1 settimana: più probabile fra ${f(MC.band[7][1])} e ${f(MC.band[7][3])}.`));
+function chartText(c) {
+  const b = MC.band[MC.days], f = v => usd(Math.round(v/50)*50), pc = v => pct(v*100), lv = myLevels(), lines = [];
+  lines.push(el("p",{},`Simulazione dal prezzo di ${usd(MC.p0)}. A 21 giorni la fascia centrale stimata è ${f(b[1])} – ${f(b[3])}, quella ampia è ${f(b[0])} – ${f(b[4])}. A 7 giorni la fascia centrale è ${f(MC.band[7][1])} – ${f(MC.band[7][3])}.`));
   for (const l of lv) { const p = MC.touch(l.at); lines.push(el("p",{},`${l.t.trim()} a ${f(l.at)}: il prezzo ci arriva ${p < .005 ? "in meno di 1 percorso su 200" : "in circa il " + pc(p) + " dei percorsi"} nelle prossime 3 settimane.`)); }
-  lines.push(el("p",{className:"how"},`Come è fatto: ${it(MC.n,0)} percorsi costruiti con pezzi di 3 giorni dei movimenti veri di Bitcoin a partire ${del(day(MC.since))}, senza aggiungere una tendenza al rialzo o al ribasso, ${MC.dvol ? "con la volatilità che il mercato delle opzioni si aspetta oggi (Deribit, " + Math.round(MC.dvol) + ")" : "con la volatilità degli ultimi 30 giorni"}. Le due fasce sono poi corrette con i dati: sullo storico dal 2023 (circa 715 casi per orizzonte) la fascia «più probabile» ha contenuto il prezzo metà delle volte e quella «meno frequente» 9 volte su 10${R.verifica?.byH ? "; ogni mattina il report ricontrolla le proiezioni passate e ritocca le fasce" : ""}. Perché il ventaglio è largo: dopo i crolli di inizio dicembre la volatilità attesa è alta, e Bitcoin in tre settimane può muoversi davvero tanto. Non è una previsione: dice quanto il prezzo si muove di solito, non dove andrà. Le probabilità di toccare un livello usano le chiusure giornaliere: durante il giorno il prezzo si muove di più, quindi nella realtà sono un po’ più alte. Candele: ${c?.src ?? "non disponibili, uso solo lo storico giornaliero"}${c ? ", scaricate alle " + new Date(c.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}) : ""}.`));
-  const LM = R.liqmap; if (LM?.levels?.length) { const k = n => it(n,0) + " BTC", at = new Date(LM.at), b1 = LM.bigLong, b2 = LM.bigShort, d = l => pct(100*Math.abs((l[0]+l[1])/2/p0()-1));
+  lines.push(el("p",{className:"how"},`Simulazione interattiva distinta dal report. ${it(MC.n,0)} percorsi con blocchi di tre rendimenti giornalieri dal ${day(MC.since)}. Volatilità: ${LIVE.dvol?"Deribit":MC.dvol?"Deribit al momento del report":"ultime 30 chiusure"}. Le fasce mirano a coprire il 50% e il 90% dei prezzi finali. Le frequenze reali possono differire. I passaggi sui livelli sono stimati dalle chiusure giornaliere. Candele: ${c?.src??"non disponibili"}.`));
+  const LM = R.liqmap; if (LM?.levels?.length) { const k = n => it(n,0) + " BTC", at = new Date(LM.at), b1 = LM.bigLong, b2 = LM.bigShort, d = l => pct(100*Math.abs((l[0]+l[1])/2/R.price-1));
     lines.unshift(el("div",{className:"rev"},el("h3",{},"Dove salterebbero le posizioni con la leva",info("liquidazione","la liquidazione")),
       el("p",{textContent:`Barre rosse a destra nel grafico: long che verrebbero liquidati se il prezzo scende lì. Barre verdi: short liquidati se sale. Sono posizioni vere di Hyperliquid, lette una per una da ${it(LM.accounts,0)} conti pubblici alle ${at.toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})} ${del(at.toLocaleDateString("it-IT",{timeZone:"Europe/Rome",day:"numeric",month:"long"}))}${LM.coverage ? `: coprono circa il ${pct(100*LM.coverage)} delle posizioni aperte su Hyperliquid` : ""}, che a sua volta è solo una parte del mercato.`}),
-      el("p",{textContent:`Entro il 15% dal prezzo, in tutto ${k(LM.longBelow)} di long sotto e ${k(LM.shortAbove)} di short sopra. ` + (b1 ? `Gruppo più grande di long: fra ${usd(b1[0])} e ${usd(b1[1])}, ${k(b1[2])}, ${d(b1)} sotto. ` : "") + (b2 ? `Gruppo più grande di short: fra ${usd(b2[0])} e ${usd(b2[1])}, ${k(b2[3])}, ${d(b2)} sopra. ` : "") + "Il prezzo tende a farsi attirare da questi gruppi, perché lì si concentrano ordini forzati; non è detto che ci arrivi."})));
+      el("p",{textContent:`Entro il 15% dal prezzo del report, in tutto ${k(LM.longBelow)} di long sotto e ${k(LM.shortAbove)} di short sopra. ` + (b1 ? `Gruppo più grande di long: fra ${usd(b1[0])} e ${usd(b1[1])}, ${k(b1[2])}, ${d(b1)} sotto. ` : "") + (b2 ? `Gruppo più grande di short: fra ${usd(b2[0])} e ${usd(b2[1])}, ${k(b2[3])}, ${d(b2)} sopra. ` : "") + "Questi livelli cambiano quando i trader modificano le posizioni."})));
   }
   const V = R.verifica; if (V?.byH && Object.keys(V.byH).length) { const t = Object.entries(V.byH).map(([h,x]) => `a ${h} ${h === "1" ? "giorno" : "giorni"} ${pct(100*x.in90)} su ${x.n}`).join(", "); lines.splice(-1,0,el("p",{},"Quante volte il prezzo vero è finito dentro la fascia «9 su 10» nelle verifiche fatte finora: " + t + ".")); }
-  if (V?.analisi?.fasce?.[30]) {
+  if (V?.analisi?.fasce?.[30] && V.band?.[7] && V.prezzo_base>0) {
     const fase = V.analisi.fase;
     const intervallo = b => `${usd(b[1])} – ${usd(b[3])}`;
     const dettagli = [
-      el("h3", {textContent:"Scenari Bitcoin · 2.0"}),
-      el("p", {textContent:`Prezzo di riferimento ${usd(V.prezzo_base)} del ${new Date(V.at).toLocaleString("it-IT")}.`}),
+      el("h3", {textContent:"Scenari del report"}),
+      el("p", {textContent:`Prezzo di riferimento ${usd(V.prezzo_base)} del ${new Date(V.at).toLocaleString("it-IT",{timeZone:"Europe/Rome"})}.`}),
       el("p", {textContent:`Fascia centrale del prezzo finale a 7 giorni ${intervallo(V.band[7])}. A 30 giorni ${intervallo(V.analisi.fasce[30])} (stima sperimentale).`})
     ];
+    if (V.band[1]) dettagli.splice(2,0,el("p",{textContent:
+      "A 24 ore la fascia centrale stimata è " + intervallo(V.band[1]) + ". Le fasce riguardano il prezzo alla scadenza, non i massimi e i minimi intermedi."}));
     if (fase) {
       const sotto = fase.sotto ?? (fase.medie ? Object.values(fase.medie).filter(m => fase.chiusura < m).length : null);
       dettagli.push(el("p", {textContent:`Chiusura settimanale del ${fase.al}: ${usd(fase.chiusura)}` + (sotto != null ? `, sotto ${sotto} medie su ${Object.keys(fase.medie || {}).length}.` : ".") + ` Ordine delle medie: ${fase.fase} (rialzista solo se prezzo > 5 > 10 > 20 > 60 > 223 settimane, ribassista con l’ordine opposto).`}));
@@ -675,7 +684,7 @@ function chartText(c) { const p0 = () => MC.p0;
 const zoomBy = f => { const c = CANDLES[TF], now = Date.now(), all = c?.k ?? [], [a,b] = VIEW ?? [all.length ? all[0][0] : now-60*864e5, now+21*864e5], m = (a+b)/2; VIEW = f ? [m-(m-a)*f, m+(b-m)*f] : null; drawChart(c); };
 $("cv-plus").onclick = () => zoomBy(1/1.5); $("cv-minus").onclick = () => zoomBy(1.5); $("cv-reset").onclick = () => zoomBy(0); document.querySelectorAll(".ch-tf button").forEach(b => b.onclick = () => { TF = b.dataset.tf; VIEW = null; document.querySelectorAll(".ch-tf button").forEach(o => o.setAttribute("aria-pressed", o === b)); renderChart(); });
 /* ---------- aggiornare l’analisi: confronta i dati di prima con quelli nuovi e dice solo le novità grosse ---------- */
-const snap = () => { const sig = R.groups.flatMap(g => g.rows).reduce((a,r) => (a[r[3]] = (a[r[3]] ?? 0)+1, a), {});
+const snap = () => { const sig = R.groups.filter(g=>!stale(g)).flatMap(g => g.rows).reduce((a,r) => (a[r[3]] = (a[r[3]] ?? 0)+1, a), {});
   return {at:Date.now(), price:LIVE.price || price, fund:LIVE.fund, oi:(LIVE.oiB ?? 0)+(LIVE.oiY ?? 0)+(LIVE.oi ?? 0), ls:LIVE.ls?.acc ?? LIVE.ls?.by, dvol:LIVE.dvol, upd:R.updated, head:R.headline, up:sig.up ?? 0, down:sig.down ?? 0}; };
 let BASE = null;
 function newsOf(a, b) { const n = [], d = (x,y) => 100*(y/x-1), sg = v => (v >= 0 ? "+" : "−") + it(Math.abs(v), Math.abs(v) < 10 ? 1 : 0) + "%";
@@ -688,11 +697,13 @@ function newsOf(a, b) { const n = [], d = (x,y) => 100*(y/x-1), sg = v => (v >= 
   if (a.dvol && b.dvol && Math.abs(b.dvol-a.dvol) >= 3) n.push(`Volatilità attesa da ${Math.round(a.dvol)} a ${Math.round(b.dvol)}: ${b.dvol > a.dvol ? "il mercato si aspetta movimenti più grandi" : "il mercato si è calmato"}.`);
   return n; }
 $("r-refresh").onclick = async () => { const btn = $("r-refresh"), box = $("news"); btn.disabled = true; btn.textContent = "Aggiorno…"; const a = BASE ?? snap();
-  try { const r = await fetch("report.json?t=" + Date.now(),{cache:"no-store"}); if (r.ok) R = await r.json(); } catch {}
+  try { const r = await fetch("report.json?t=" + Date.now(),{cache:"no-store"}); if (r.ok) {const fresh=await r.json(); if(good(fresh.price) && fresh.updated>=R.updated){R=fresh; HIST=null;}} } catch {}
+  try {
   CANDLES = {}; await Promise.allSettled([livePrice(), liveMarket()]); renderReport(); const b = snap(), n = newsOf(a,b); BASE = b; await renderChart();
   const since = new Date(a.at).toLocaleTimeString("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"}), dp = a.price && b.price ? 100*(b.price/a.price-1) : 0;
-  box.hidden = false; box.replaceChildren(el("h3",{textContent:n.length ? `Novità grosse dalle ${since}` : `Dati aggiornati: nessuna novità grossa dalle ${since}`}), n.length ? el("ul",{},...n.map(t => el("li",{textContent:t}))) : el("p",{textContent:`Prezzo ${usd(Math.round(b.price))} (${dp >= 0 ? "+" : "−"}${it(Math.abs(dp),2)}%). Ho ricontrollato prezzo, report, funding, posizioni aperte, long e short e volatilità.`}));
-  btn.disabled = false; btn.textContent = "Aggiorna i dati"; };
+  box.hidden = false; box.replaceChildren(el("h3",{textContent:n.length ? `Novità grosse dalle ${since}` : `Confronto dei dati disponibili dalle ${since}`}), n.length ? el("ul",{},...n.map(t => el("li",{textContent:t}))) : el("p",{textContent:`Prezzo ${usd(Math.round(b.price))} (${dp >= 0 ? "+" : "−"}${it(Math.abs(dp),2)}%). Le fonti non disponibili sono escluse dal confronto.`}));
+  } catch {box.hidden=false;box.textContent="Aggiornamento incompleto. Riprova fra poco.";}
+  finally {btn.disabled = false; btn.textContent = "Aggiorna i dati";} };
 /* ---------- versione nuova della pagina: avviso con un pulsante, i dati restano ---------- */
 const VERSION = document.querySelector('meta[name="app-version"]')?.content ?? "";
 async function checkVersion() { if (!VERSION || location.protocol === "file:") return; try { const v = (await ask("version.json?t=" + Date.now())).v;
