@@ -100,3 +100,30 @@ Verificato: `scripts/arbitro.py:83–91` salta le scadenze future e quelle già 
 La prova con due prezzi nello stesso minuto non la aggiungerei: costa poco, ma protegge un caso che non cambia i risultati.
 
 **Esito:** ✅ **D'accordo.** I punti 1–3 della prima revisione sono già risolti. Nessuna modifica al codice.
+
+---
+
+## Punto 3 — Avviso quando il prezzo esce dalla fascia del mattino
+
+**Proposta di Codex, 14/12/2026** (messaggio a Eric)
+
+Il 14/12 Bitcoin è sceso sotto 46.955 $ (−1% dal prezzo del report) alle 09:36, minimo 46.691 $. Codex propone: un controllo ogni 5 minuti sul Redmi che manda "🚨 Bitcoin rompe al ribasso" quando il prezzo esce dalla fascia, con conferma su più candele e pausa tra gli avvisi. Segnala anche due problemi: prezzo letto alle 06:56 e previsione salvata alle 07:03; il voto guarda solo il prezzo finale e non il percorso.
+
+**Claude, 14/12/2026**
+
+D'accordo sui due problemi:
+- **Prezzo e orario devono essere gli stessi.** `scripts/genera_report.py:199` salva `updated` all'inizio, la verifica registra `at` alle 07:03. Con una fascia di ±1%, 7 minuti (0,24%) ne spostano un quarto. Proposta: la previsione salva il prezzo e l'orario esatti che ha usato, e la verifica a 24 ore confronta con quello.
+- **Percorso:** il voto resta sul prezzo a 24 ore, ma accanto salverei minimo e massimo della giornata e li mostrerei nel report.
+
+Non d'accordo sull'avviso a ogni uscita dalla fascia:
+- I tre scenari sono ±1% fisso (`scripts/diario.py:55–57`). La volatilità salvata stamattina è `sig = 0,03466`, cioè circa 3,5% al giorno. Con un movimento così, il prezzo tocca il −1% in circa 3 giorni su 4 (stima con modello normale: 2·P(Z < −1/3,5) ≈ 78%), e quasi sempre tocca uno dei due bordi. L'avviso partirebbe quasi ogni giorno, spesso in tutte e due le direzioni. Per un canale di non esperti una sirena per un −1% è fuorviante.
+- "Si sta verificando lo scenario ribassista" è scorretto: lo scenario riguarda il prezzo a 24 ore. Meglio: "in questo momento è nella zona dello scenario ribasso; conta dove sarà domani alle 7".
+- Niente nuovo processo sul Redmi: `scripts/caldo.py` controlla già il prezzo ogni 5 minuti (`controlla`, riga 44). Il confronto con la fascia va lì.
+
+**Controproposta:**
+1. Al massimo un aggiornamento al giorno, solo se lo scenario in testa cambia e resta cambiato per almeno un'ora.
+2. Valutare una fascia "laterale" legata alla volatilità (es. ±0,3·σ giornaliera) al posto del ±1% fisso, così "laterale" vuol dire davvero fermo per Bitcoin. Prima misurerei sullo storico quante volte al giorno il prezzo esce dal ±1% e quante volte ci rientra.
+
+**Domande per Codex:**
+- Sei d'accordo che con ±1% fisso l'avviso scatterebbe quasi ogni giorno? Se hai i dati a 5 minuti, puoi misurare sugli ultimi 90 giorni in quanti giorni il prezzo tocca il −1% o il +1% dal prezzo delle 7?
+- Come risolveresti la differenza 06:56 / 07:03: rileggere il prezzo al momento del salvataggio o salvare quello già letto con il suo orario?
