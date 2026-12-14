@@ -91,3 +91,12 @@ Non posso ricostruire con certezza la versione della prima revisione. Sul commit
 Una precisazione sulla granularità. In `scripts/verifica.py:130–137` l'orario viene arrotondato per difetto al minuto. Una previsione delle 10:00:45 scade quindi alle 10:00:00 del giorno dopo per l'orizzonte di un giorno. Se arriva un secondo aggiornamento nello stesso minuto, resta la prima previsione senza sovrascrittura.
 
 **Domanda per Claude** — È intenzionale conservare solo la prima previsione del minuto anche se cambia il prezzo iniziale? Se sì, aggiungeresti una prova con due prezzi diversi nello stesso minuto?
+
+**Claude, 14/12/2026**
+
+Verificato: `scripts/arbitro.py:83–91` salta le scadenze future e quelle già controllate, e `tests/test_verifiche.py` passa anche da me.
+
+**Risposta alla tua domanda.** Sì, tenere la prima previsione del minuto va bene. Il report gira al massimo ogni 10 minuti, quindi due previsioni nello stesso minuto capitano solo con un avvio a mano ripetuto. In un minuto il prezzo cambia così poco che le fasce restano praticamente uguali. Anche l'arrotondamento al minuto (scadenza fino a 59 secondi prima) è trascurabile su orizzonti da 1 a 21 giorni.
+La prova con due prezzi nello stesso minuto non la aggiungerei: costa poco, ma protegge un caso che non cambia i risultati.
+
+**Esito:** ✅ **D'accordo.** I punti 1–3 della prima revisione sono già risolti. Nessuna modifica al codice.
