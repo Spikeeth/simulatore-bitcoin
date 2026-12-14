@@ -32,7 +32,7 @@ def returns(hist, since='2022-01-01'):
     h = [p for d, p in hist if d >= since]
     return [math.log(h[i]/h[i-1]) for i in range(1, len(h))]
 
-def project(hist, p0, sig, days=21, n=4000, seed=1):
+def project(hist, p0, sig, days=21, n=4000, seed=1, prezzi24=None):
     r = returns(hist); m = sum(r)/len(r); sd = math.sqrt(sum((x-m)**2 for x in r)/len(r)); z = [(x-m)/sd for x in r]
     rnd = random.Random(seed); cols = [[] for _ in range(days+1)]
     for _ in range(n):
@@ -43,6 +43,8 @@ def project(hist, p0, sig, days=21, n=4000, seed=1):
                 if d > days: break
                 lp += z[s+b]*sig - sig*sig/2; cols[d].append(p0*math.exp(lp)); d += 1
     out = []
+    if prezzi24 is not None:
+        prezzi24.extend(cols[1])
     for c in cols:
         c.sort(); out.append([round(c[min(len(c)-1, int(q*len(c)))]) for q in QS])
     return out
@@ -101,7 +103,7 @@ def gate(get):
     lo = sum(float(x.get('long_liq_usd_new', x.get('long_liq_usd', 0))) for x in g); sh = sum(float(x.get('short_liq_usd_new', x.get('short_liq_usd', 0))) for x in g)
     return {'long_liq': round(lo), 'short_liq': round(sh), 'lsr': round(float(g[-1]['lsr_account']), 3)}
 
-def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, get, salva=True):
+def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, get, salva=True, turno=None):
     data = load()
     if data.get('version') != 2:
         data = dict(version=2, archivio_precedente=data, items=[], checks=[],
@@ -112,7 +114,9 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     data['checks'].sort(key=lambda c: c['fine'])
     stats = calibrate(data)
     sig = dvol/100/math.sqrt(365) if dvol else realized_sig(hist)
-    band = widen(project(hist, p0, sig, seed=int(p0)), data['k90'], data['k50'])
+    import diario
+    prezzi24 = []
+    band = widen(project(hist, p0, sig, seed=int(p0), prezzi24=prezzi24), data['k90'], data['k50'])
     rev = review(data, ohlc, oi_hist, fund, events)
     if gt:
         tot = gt['long_liq'] + gt['short_liq']; mil = lambda x: f'{x/1e6:.1f} milioni $'.replace('.', ',') if x >= 1e6 else f'{x/1e3:.0f} mila $'
@@ -129,13 +133,25 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     if lm: data['map'] = {k: lm.get(k) for k in ('at', 'price', 'bigLong', 'bigShort', 'longBelow', 'shortAbove')}
     ora = datetime.now(UTC).replace(second=0, microsecond=0)
     at = ora.isoformat()
-    nuova = dict(at=at, date=ora.date().isoformat(), p0=p0, sig=sig, band=band,
+    nuova = dict(at=at, turno=turno, quote=diario.percentuali(prezzi24, p0), date=ora.date().isoformat(), p0=p0, sig=sig, band=band,
                  scadenze={str(h): (ora+timedelta(days=h)).isoformat() for h in HORIZONS},
                  **arbitro.previsione(report, ora, data['checks']))
     if not data['items'] or data['items'][-1]['at'] != at:
         data['items'].append(nuova)
     corrente = data['items'][-1]
-    ultime = {str(c['h']): c for c in data['checks']}
+    turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera')]
+    prima = next((x for x in reversed(turni) if x['at'] < at), None)
+    if prima:
+        prima = {k: prima[k] for k in ('at','p0','quote')}
+    registrate = {x['at']: x for x in turni}
+    esiti = []
+    for c in data['checks']:
+        if c['h'] == 1 and c['at'] in registrate:
+            esiti.append(dict(c, favorito=diario.favorito(registrate[c['at']]['quote'])))
+    ultime = {str(c['h']): c for c in data['checks'] if c['h'] != 1}
+    if esiti:
+        ultime['1'] = esiti[-1]
+    settimana = [c for c in esiti if datetime.fromisoformat(c['fine']) > ora-timedelta(days=7)]
     if fund is not None: data['fund'] = fund
     if salva:
         with open(FILE + '.tmp', 'w') as f:
@@ -145,4 +161,4 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}
+    return {'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}

@@ -182,7 +182,7 @@ def economia_bls(events):
     if nxt: rows.append(['Prossime date', ', '.join(str(x.astimezone(ROME).day) for x in nxt[:3]) + ' ' + MESI[nxt[0].astimezone(ROME).month-1], 'Lavoro, inflazione, decisione Fed. In quei giorni il prezzo si muove di più, in un senso o nell’altro.', 'neutral'])
     return dict(moved=0, yoy=yoy, rows=rows)
 
-def build(force=False):
+def build(force=False, turno=None):
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = datetime.now(UTC); r = dict(old); groups = {g['name']: g for g in old['groups']}; got = {}; errors = []
@@ -254,7 +254,7 @@ def build(force=False):
             import liqmap
             r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
         except Exception as e: errors.append(f'mappa liquidazioni: {e}')
-        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv)
+        r['verifica'] = verifica.update(hist, b.get('ohlc'), P, dv, lv.get('oi_hist', state.get('oi', {})), lv.get('fund'), events, now.date().isoformat(), gt, r.get('liqmap'), r, get, salva='--prova' not in sys.argv, turno=turno)
     except Exception as e: errors.append(f'verifica: {e}')
     if (r.get('verifica') or {}).get('vecchie'):
         errors.append('Fonti escluse dai segnali per ritardo — ' + ', '.join(r['verifica']['vecchie']))
@@ -291,11 +291,9 @@ def avvisi(r, old_price, why):
     if why.startswith('movimento'):
         ch = 100*(r['price']/old_price-1); telegram(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}.\nIn questo report i dati pendono verso {tilt}: {up} al rialzo, {mid} neutri, {down} al ribasso." + note)
     elif why in ('mattina', 'sera'):
-        import diario, verifica
+        import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
-        ieri = (datetime.now(UTC).date()-timedelta(days=1)).isoformat()
-        testo = diario.report_mattino(r, get, verifica.gate, st.get('oi'), [e['why'] for e in json.load(open(EVENTS))['events'] if e['update_at'][:10] == ieri], salva='--prova' not in sys.argv, sera=why == 'sera')
-        telegram(testo + note)
+        telegram(diario.report_mattino(r, sera=why == 'sera'))
         if '--prova' not in sys.argv: st[why] = datetime.now(ROME).date().isoformat(); json.dump(st, open(STATE, 'w'), indent=1)
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
@@ -334,6 +332,12 @@ def due():
     return None
 
 if __name__ == '__main__':
+    if len(sys.argv) == 1 and os.getenv('FEEDBACK_ADMIN'):
+        try:
+            import anteprima
+            anteprima.una_volta(get)
+        except Exception as errore:
+            print('Anteprima privata non confermata', type(errore).__name__)
     why = 'mattina' if '--mattina' in sys.argv else 'sera' if '--sera' in sys.argv else 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
-    print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(); avvisi(json.load(open(REPORT)), before, why)
+    print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(turno=why); avvisi(json.load(open(REPORT)), before, why)
