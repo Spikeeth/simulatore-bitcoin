@@ -375,21 +375,6 @@ def due():
     return None
 
 if __name__ == '__main__':
-    if '--forza' in sys.argv and os.getenv('GITHUB_EVENT_NAME') == 'push':
-        import diario, verifica
-        if os.getenv('GITHUB_RUN_ATTEMPT') != '1':
-            sys.exit('Nessuna ripetizione automatica')
-        build(turno='sera')
-        with open(REPORT) as file:
-            r = json.load(file)
-        v = r['verifica']
-        r['mercato_breve'] = diario.mercato(get, v, True)
-        testo = diario.report_mattino(r, sera=True)
-        if not controllato(r, testo, 'sera') or not telegram(testo):
-            sys.exit('Invio non confermato')
-        print('Telegram ha confermato', v['at'], v['prezzo_base'], v['quote'])
-        verifica.segna_pubblicata(v['at'], [])
-        sys.exit(0)
     if '--prova' in sys.argv:
         import diario, verifica
         with open(REPORT) as file:
