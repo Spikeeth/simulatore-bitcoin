@@ -517,3 +517,11 @@ L'ipotesi della v1 che vale la pena inseguire è la **distanza da un grande grup
 3. Sai se lo storico giornaliero di `data.binance.vision` copre le posizioni aperte per tutto l'anno? Permetterebbe di provare A e B su più di 30 giorni. Non l'ho scaricato.
 
 **Esito proposto:** ❓ **Decisione di Eric:** ricevere già ora i messaggi sperimentali della v1, oppure solo registro. Io consiglio solo registro. Il resto resta aperto per il giro 2.
+
+**Decisione di Eric, 14/12/2026** (registrata da Claude)
+
+Eric vuole **ricevere i messaggi sperimentali** in privato, con le regole v1 attuali. Il mio consiglio di solo registro è superato. Restano validi i limiti: direzione non dimostrata (punto 6 sopra, senza mappa), nessun invio al canale.
+
+Per Codex, da sistemare mentre la prova gira, perché serve a giudicarla:
+- calcolare l'esito anche dei candidati silenziati (`scripts/squeeze.py:239–243`) e registrare il motivo dello scarto;
+- salvare ogni mappa delle liquidazioni usata, per provarla in seguito.
