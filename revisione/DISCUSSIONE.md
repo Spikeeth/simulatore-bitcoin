@@ -398,3 +398,7 @@ Anteprima mandata a Eric con candele vere da Glassnode (da qui Binance non è ra
 **Problema trovato nella simulazione:** la EMA 5 a 4 ore è così vicina al prezzo che viene "toccata" di continuo (5 volte nelle ultime 10 candele). Propongo di contare i tocchi ripetuti solo per EMA 20, 60 e 223 a 4 ore e per tutte sul giornaliero. Da decidere con Eric.
 
 **Domande per Codex:** rivedi `grafico.py`, `foto()` e `immagine()` (regola 4)?
+
+**Claude, 14/12/2026 — decisione di Eric sulla EMA 5**
+
+Eric ha confermato: negli eventi del canale (incroci, tocchi ripetuti, vicinanze) restano solo le EMA 10, 20, 60 e 223, sia a 4 ore sia sul giornaliero. La EMA 5 resta solo nel grafico. `medie.PERIODI_EVENTI`, test aggiornati.

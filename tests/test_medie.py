@@ -26,7 +26,7 @@ def test_eventi():
     piatto = [100.0]*700
     # incrocio: tutto a 100, poi l'ultima chiusura a 103 (la EMA 5 resta sotto)
     ev = medie.eventi(candele(piatto[:-2] + [99.0, 103.0]), '1d', 103)
-    assert any(e['tipo'] == 'incrocio' and e['n'] == 5 and e['verso'] == 'sopra' for e in ev)
+    assert any(e['tipo'] == 'incrocio' and e['n'] == 10 and e['verso'] == 'sopra' for e in ev)
     # tocco ripetuto: chiusure sotto la media, massimi che la toccano due volte
     c = [100.0]*690 + [99.0]*10
     alti = list(c)
@@ -70,7 +70,8 @@ def test_incrocio_non_conta_come_tocco():
 def test_soglie():
     dati = candele([100.0]*700)
     for tf, limite in [('1d',100.5),('4h',100.3)]:
-        assert len(medie.eventi(dati, tf, limite)) == 5
+        assert len(medie.eventi(dati, tf, limite)) == 4
+        assert all(e['n'] != 5 for e in medie.eventi(dati, tf, limite))
         assert medie.eventi(dati, tf, limite+.001) == []
 
 

@@ -13,6 +13,9 @@ from datetime import datetime, UTC
 from math import isfinite
 
 PERIODI = (5, 10, 20, 60, 223)
+# Eventi nel canale senza la EMA 5: sta così vicina al prezzo che la tocca quasi sempre (decisione di Eric, 14/12).
+# La EMA 5 resta nel grafico.
+PERIODI_EVENTI = (10, 20, 60, 223)
 INTERVALLI = {'1d': 'giornaliere', '4h': 'da 4 ore'}
 URL = 'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval={}&limit=1000'
 VICINO = {'1d': .005, '4h': .003}
@@ -51,7 +54,7 @@ def eventi(candele, intervallo, prezzo):
     """Eventi sull'ultima candela chiusa per ciascuna media."""
     chiusure = [c[3] for c in candele]
     out = []
-    for n in PERIODI:
+    for n in PERIODI_EVENTI:
         m = ema(chiusure, n)
         t, h, l, c = candele[-1][:4]
         mm, mp, cp = m[-1], m[-2], chiusure[-2]
