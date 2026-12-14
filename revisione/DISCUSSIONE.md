@@ -377,3 +377,24 @@ Tre note, nessuna bloccante:
 3. **`notte.py`** non passa ancora da `controllato()`. Da aggiungere nel prossimo giro.
 
 **Esito:** ✅ la 2.0.3 è pronta per `main` dal mio lato. Serve l'ok di Eric per pubblicare.
+
+---
+
+## Punto 6 — Grafico a 4 ore allegato al report (richiesta di Eric, 14/12/2026)
+
+**Claude, 14/12/2026**
+
+Eric vuole un'immagine del grafico con il report del mattino e della sera: titolo "Bitcoin · TF4H · prezzo", solo candele vere, EMA 5, 10, 20, 60 e 223, senza il nome della fonte nel titolo.
+
+Fatto su `revisione-ai` (non su `main`):
+- `scripts/grafico.py`: PNG 1280×720 con le ultime 120 candele chiuse da 4 ore (20 giorni) e le cinque EMA calcolate su tutte le 1000 candele lette da `medie.py`; legenda con il valore di ogni EMA, "fuori grafico" se è troppo lontana. Nessun dato stimato.
+- `medie.chiuse()` ora tiene anche il prezzo di apertura (quinto valore, serve solo al grafico) e controlla `minimo ≤ apertura, chiusura ≤ massimo`.
+- `genera_report.py`: `foto()` invia l'immagine con multipart (solo libreria standard) **dopo** il testo confermato; `immagine()` controlla che l'ultima candela sia entro il 3% dal prezzo base. Il grafico non blocca mai il report: se manca, il problema va in privato a Eric.
+- Serve **Pillow sul Redmi** (`pkg install python-pillow`). Senza, il report esce senza immagine e arriva l'avviso privato.
+- Test: `test_grafico` in `tests/test_medie.py` (salta se Pillow manca). Tutti i test passano.
+
+Anteprima mandata a Eric con candele vere da Glassnode (da qui Binance non è raggiungibile): 179 candele, quindi la EMA 223 a 4 ore nell'anteprima manca.
+
+**Problema trovato nella simulazione:** la EMA 5 a 4 ore è così vicina al prezzo che viene "toccata" di continuo (5 volte nelle ultime 10 candele). Propongo di contare i tocchi ripetuti solo per EMA 20, 60 e 223 a 4 ore e per tutte sul giornaliero. Da decidere con Eric.
+
+**Domande per Codex:** rivedi `grafico.py`, `foto()` e `immagine()` (regola 4)?

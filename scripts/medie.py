@@ -34,14 +34,15 @@ def chiuse(get, intervallo, ora=None):
     """Candele chiuse: (apertura ms, massimo, minimo, chiusura). L'ultima, ancora aperta, si scarta."""
     ora = ora or datetime.now(UTC)
     k = get(URL.format(intervallo))
-    righe = [(int(x[0]), float(x[2]), float(x[3]), float(x[4])) for x in k if int(x[6]) < ora.timestamp()*1000]
+    # (apertura ms, massimo, minimo, chiusura, prezzo di apertura): il quinto valore serve solo al grafico
+    righe = [(int(x[0]), float(x[2]), float(x[3]), float(x[4]), float(x[1])) for x in k if int(x[6]) < ora.timestamp()*1000]
     if len(righe) < 3*max(PERIODI):
         raise ValueError(f'candele {intervallo} insufficienti: {len(righe)}')
     passo = 86400000 if intervallo == '1d' else 14400000
     if not passo <= ora.timestamp()*1000 - righe[-1][0] < 2*passo:
         raise ValueError('ultima candela mancante')
-    for i, (t,h,l,c) in enumerate(righe):
-        if not (0 < l <= c <= h and isfinite(h)) or (i and t-righe[i-1][0] != passo):
+    for i, (t,h,l,c,o) in enumerate(righe):
+        if not (0 < l <= min(o, c) and max(o, c) <= h and isfinite(h)) or (i and t-righe[i-1][0] != passo):
             raise ValueError('serie Binance irregolare')
     return righe
 
@@ -52,7 +53,7 @@ def eventi(candele, intervallo, prezzo):
     out = []
     for n in PERIODI:
         m = ema(chiusure, n)
-        t, h, l, c = candele[-1]
+        t, h, l, c = candele[-1][:4]
         mm, mp, cp = m[-1], m[-2], chiusure[-2]
         base = dict(tf=intervallo, n=n, media=round(mm, 2), candela=t)
         if (cp - mp)*(c - mm) < 0:
@@ -74,10 +75,14 @@ def eventi(candele, intervallo, prezzo):
     return out
 
 
-def leggi(get, prezzo, ora=None):
+def leggi(get, prezzo, ora=None, candele=None):
+    """Eventi su 1d e 4h. Se 'candele' è un dizionario, ci lascia le candele lette (servono al grafico)."""
     tutti = []
     for intervallo in INTERVALLI:
-        tutti += eventi(chiuse(get, intervallo, ora), intervallo, prezzo)
+        k = chiuse(get, intervallo, ora)
+        if candele is not None:
+            candele[intervallo] = k
+        tutti += eventi(k, intervallo, prezzo)
     return tutti
 
 
