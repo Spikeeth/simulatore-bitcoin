@@ -319,6 +319,13 @@ def avvisi(r, old_price, why):
             tutti = []
             problemi.esito('Binance candele 1d e 4h (medie mobili)', e, chi='report Bitcoin')
         r['medie_eventi'] = medie.nuovi(tutti, st.get('medie_scritte', []))
+        avvisi_privati = []
+        if not (r.get('verifica') or {}).get('precedente'):
+            avvisi_privati.append('Nessun report precedente con invio confermato. Confronto omesso.')
+        try:
+            r['mercato_breve'] = diario.mercato(get, r['verifica'], why == 'sera')
+        except Exception as errore:
+            avvisi_privati.append(f'Candele Binance non verificabili ({type(errore).__name__}). Variazioni e sintesi omesse.')
         testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd))
         if not controllato(r, testo, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
@@ -329,6 +336,8 @@ def avvisi(r, old_price, why):
             st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]
             json.dump(st, open(STATE, 'w'), indent=1)
             import verifica; verifica.segna_pubblicata(r['verifica']['at'], r['medie_eventi'])
+            if avvisi_privati:
+                problemi._invia(f"Report {why} · " + " ".join(avvisi_privati))
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
         invia(f"📊 <b>Report Bitcoin delle {t}</b>" + (f" ({why.split(': ', 1)[1]})" if why.startswith('evento') else '') + f"\n{r['headline']}.\nPrezzo {usd(r['price'])}, media pagata dal mercato {usd(r['realized'])}.\nZone proposte: " + ', '.join(usd(l['price']) for l in r['levels']) + '.' + extra(r) + note)

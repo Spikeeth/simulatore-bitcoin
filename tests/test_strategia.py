@@ -51,6 +51,7 @@ def test_v2():
     for sera in (False,True):
         testo=diario.report_mattino(r,sera=sera)
         assert 'Previsione a 24 ore' in testo
+        assert 'Manca un report' not in testo and 'Non sono consigli finanziari' in testo
         assert ('domani alle 07:00' if sera else 'oggi alle 21:00') in testo
         assert '102 $' in testo and 'favorito' not in testo and '24 ore' in testo
         assert '1 probabilità su 2' in testo and 'mista' not in testo
