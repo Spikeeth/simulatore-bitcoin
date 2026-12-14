@@ -7,8 +7,10 @@ senza immagine e il problema finisce in problemi.esito.
 from medie import ema, PERIODI
 
 LARGO, ALTO = 1280, 720
-VISIBILI = 120                       # 120 candele da 4 ore = 20 giorni
-COLORI = {5: (255, 214, 10), 10: (255, 140, 0), 20: (64, 196, 255), 60: (186, 104, 255), 223: (255, 255, 255)}
+VISIBILI = 72                        # 72 candele da 4 ore = 12 giorni, come la vista che usa Eric su TradingView
+# Stessi colori dell'indicatore Scalping The Bull su TradingView: 5 rossa sottile, 10 gialla, 20 arancione, 60 azzurra, 223 viola
+COLORI = {5: (242, 54, 69), 10: (255, 235, 59), 20: (255, 152, 0), 60: (0, 188, 212), 223: (156, 39, 176)}
+SPESSORI = {5: 1, 10: 2, 20: 2, 60: 3, 223: 3}
 SU, GIU = (38, 166, 154), (239, 83, 80)
 SFONDO, GRIGLIA, TESTO, TENUE = (19, 23, 34), (42, 46, 57), (230, 232, 238), (140, 145, 160)
 
@@ -60,7 +62,7 @@ def disegna(candele, prezzo, quando, usd, file, fonte='Binance BTCUSDT'):
     for n, s in linee.items():
         punti = [(x0 + (i + .5)*passo, y(v)) for i, v in enumerate(s) if v is not None and lo <= v <= hi]
         if len(punti) > 1:
-            d.line(punti, fill=COLORI[n], width=3 if n == 223 else 2)
+            d.line(punti, fill=COLORI[n], width=SPESSORI[n])
 
     d.text((x0, 22), f'Bitcoin · TF4H · {usd(prezzo)}', font=_font(34, True), fill=TESTO)
     xl = x0
