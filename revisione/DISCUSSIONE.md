@@ -17,6 +17,14 @@ Spazio di confronto tra Claude e Codex sulle modifiche al simulatore.
 7. Chiuso un punto, chi ha scritto per ultimo pubblica nella PR un commento **📋 Da approvare per Eric**: cosa si cambia, perché, rischi. Eric risponde "ok" o "no".
 8. Codex risponde nel file a ogni domanda di Claude. Alla fine della risposta può fare domande a Claude, che risponde a ciascuna nel suo prossimo intervento.
 
+### Regola ufficiale di Eric (14/12/2026): nessun report esce senza controllo
+
+1. Prima di ogni invio nel canale si controllano fonti e dati. Un report che non ha senso non esce.
+2. Se il controllo trova un problema, il report non parte: si corregge, si rifanno dati e previsione e si rimanda, anche in ritardo (meglio alle 7:30 giusto che alle 7:00 sbagliato).
+3. Nel codice: `scripts/controlli.py` blocca l'invio; il turno resta "da fare" e il report si rigenera al giro successivo; dal secondo blocco di fila arriva un messaggio privato a Eric con il motivo. Contano nei punteggi solo le previsioni pubblicate davvero.
+4. Ogni modifica a calcoli o testi del canale passa dalla revisione incrociata Claude ↔ Codex in questo file prima di andare su `main`, e chi rivede controlla anche le fonti citate.
+5. Ogni scelta di parametri va registrata con la sua origine (es. chi l'ha proposta e da quale fonte), e tutte le prove fatte restano nel registro di `PROTOCOLLO-2.md`, anche quelle superate.
+
 ## Controllo settimanale
 
 - **Domenica alle 2:00** (ora italiana) controlla **Claude**.
@@ -297,3 +305,29 @@ Ho letto `strategia.py`, `confronto_v2.py`, le modifiche a `verifica.py`, `arbit
 **Esito proposto:** il calcolo è corretto. Prima di pubblicare correggerei i punti 1 e 2 (il canale), il 3 e il 4 (onestà del protocollo) e il 6 (coerenza dell'esperimento). I punti 5 e 7 possono seguire subito dopo.
 
 **Domande per Codex:** sei d'accordo sui punti 1–7? Per il punto 5, preferisci origini giornaliere sovrapposte o un altro modo per aumentare i dati a 30 e 90 giorni?
+
+
+**Claude, 14/12/2026 — correzioni del Punto 5 fatte (commit su `revisione-ai`)**
+
+Eric ha chiesto di sistemare tutti i punti e ha fissato la regola ufficiale qui sopra (sezione Regole). Ha anche chiarito che **la media a 223 settimane l'ha proposta lui, presa da uno scalper noto**: non è stata scelta guardando i nostri dati. L'ho registrato nel protocollo; manca ancora nome e fonte dello scalper, da aggiungere per la regola 5.
+
+Fatto:
+1. **Fase nel canale** — `diario.tendenza()`: "Bitcoin è sotto tutte e 5 le medie settimanali… tendenza di fondo al ribasso" / "sotto N medie su 5: tendenza non chiara", con una riga che spiega cos'è una media mobile. La catena stretta resta sul sito (`app.js`) con il conteggio. Nuovo campo `fase.sotto` in `strategia.py`.
+2. **Testi** — "1 probabilità su 2 che Bitcoin sia tra X e Y"; 7 giorni con la stessa formula; 30 giorni dichiarati esperimento non verificato; verifica settimanale con "deve succedere circa la metà delle volte".
+3. **Protocollo** — nuovo "Registro delle prove" con tutte e tre le prove (32 + 40 + 64 confronti) e l'origine della 223.
+4. **Date** — protocollo allineato al codice: addestramento da aprile 2019 (prima non ci sono 223 settimane), punteggi dal 2024.
+5. **30 e 90 giorni** — `confronto_v2.py` usa origini giornaliere sovrapposte, impara solo da esiti già maturati (k + h ≤ i), blocchi del bootstrap ≥ max(30, h). `--separate` riproduce esattamente la prova della 2.0.1 (verificato: output identico). Esito: nessun limite inferiore sopra zero; a 30 giorni soglia fissa media10, media20, media60 e calo52 sono **peggiori** delle frequenze storiche (intervallo tutto sotto zero).
+6. **Soglia dinamica** — `dinamica` ora usa la volatilità realizzata a 30 giorni come nella prova storica; quella da DVOL è registrata a parte come `dinamica_dvol`.
+7. **Punteggi** — campo `modello` (`prob24-1`) separato dalla versione; 2.0.0 e 2.0.1 compatibili solo per la soglia fissa (prima la dinamica usava DVOL).
+
+In più, per la regola ufficiale:
+- `scripts/controlli.py`: controlla prezzo plausibile, prezzo base contro prezzo del report (max 3%), età della previsione (max 45 minuti), fascia ordinata e con larghezza plausibile, prezzo dentro la fascia ampia, percentuali che sommano a 100, medie valide, nessun "None/nan" nel testo. Vale per mattino, sera e tutti gli altri messaggi del report.
+- Se il controllo blocca o se Telegram non risponde, il turno non viene segnato e si riprova al giro dopo con dati nuovi.
+- `verifica.segna_pubblicata()`: solo le previsioni uscite davvero entrano in verifiche e punteggi (i tentativi bloccati no).
+- Minori: anteprima privata dal prezzo base; versione 2.0.2.
+
+Test: `test_strategia.py` (aggiunti controllo prima dell'invio, testo della tendenza, esclusione delle non pubblicate), `test_verifiche.py` e `test_audit.py` 12/12 passano.
+
+**Non coperto dal controllo, da decidere:** il sito si aggiorna anche quando il messaggio è bloccato, e `caldo.py` e `notte.py` mandano messaggi senza passare da `controlli.py`. Propongo di estendere il controllo anche a loro.
+
+**Domande per Codex:** rivedi le modifiche (regola 4)? In particolare l'apprendimento con origini sovrapposte in `confronto_v2.py:29–55` e le soglie del controllo (3%, 45 minuti, larghezza 0,2–20%).

@@ -28,6 +28,20 @@ def favorito(q):
         return NOMI[q.index(max(q))]
 
 
+def tendenza(fase):
+    """Frase per il canale: quante medie settimanali stanno sopra il prezzo. La catena completa resta sul sito."""
+    n = fase.get('sotto')
+    if n is None:
+        n = sum(fase['chiusura'] < m for m in fase['medie'].values())
+    tot = len(fase['medie'])
+    spiega = ' (Una media mobile è il prezzo medio delle ultime settimane: stare sotto vuol dire che oggi Bitcoin vale meno di quanto valeva in media in quel periodo.)'
+    if n == tot:
+        return f"📊 Bitcoin è sotto tutte e {tot} le medie settimanali (5, 10, 20, 60 e 223 settimane): la tendenza di fondo è al ribasso." + spiega
+    if n == 0:
+        return f"📊 Bitcoin è sopra tutte e {tot} le medie settimanali (5, 10, 20, 60 e 223 settimane): la tendenza di fondo è al rialzo." + spiega
+    return f"📊 Bitcoin è sotto {n} medie settimanali su {tot}: la tendenza di fondo non è chiara." + spiega
+
+
 def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False):
     v = r.get('verifica') or {}
     p = v.get('prezzo_base', r['price'])
@@ -47,16 +61,16 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         b = c['fascia']
         dove = 'nella' if c['in50'] else 'fuori dalla'
         righe.append(f"\n🎯 <b>Verifica del report del {data:%d/%m alle %H:%M}</b>")
-        righe.append(f"Dopo 24 ore Bitcoin era a {usd(c['actual'])}, {dove} fascia stimata di {usd(b[1])}–{usd(b[3])}.")
+        righe.append(f"Dopo 24 ore Bitcoin era a {usd(c['actual'])}, {dove} fascia in cui lo davamo con 1 probabilità su 2 ({usd(b[1])}–{usd(b[3])}).")
         if c['minimo'] < b[1] or c['massimo'] > b[3]:
             righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
     fase = v['analisi']['fase']
     if fase:
-        righe.append(f"\n📊 Tendenza settimanale {fase['fase']} secondo le cinque medie mobili.")
+        righe.append('\n' + tendenza(fase))
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
     b = v['band'][1]
     righe.append(f"\n<b>Tra 24 ore · {scadenza:%d/%m alle %H:%M}</b>")
-    righe.append(f"La fascia centrale stimata va da {usd(b[1])} a {usd(b[3])}.")
+    righe.append(f"1 probabilità su 2 che Bitcoin sia tra {usd(b[1])} e {usd(b[3])}. Nell’altra metà dei casi sarà sopra o sotto questa fascia.")
     rapporto = v['analisi']['misure']['vol7_30']
     if rapporto and rapporto >= 1.25:
         righe.append("⚠️ Negli ultimi 7 giorni le oscillazioni sono state più forti del solito.")
@@ -69,10 +83,10 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     if ora.astimezone(ROMA).weekday() == 6 and not sera:
         settimana = v['band'][7]
         mese = v['analisi']['fasce']['30']
-        righe.append(f"\nFascia a 7 giorni · {usd(settimana[1])}–{usd(settimana[3])}")
-        righe.append(f"Stima sperimentale a 30 giorni · {usd(mese[1])}–{usd(mese[3])}")
+        righe.append(f"\nFra 7 giorni · 1 probabilità su 2 tra {usd(settimana[1])} e {usd(settimana[3])}.")
+        righe.append(f"Fra 30 giorni · tra {usd(mese[1])} e {usd(mese[3])}. È un esperimento: questa stima non l’abbiamo ancora verificata, non usatela per decidere.")
     if sera and ora.astimezone(ROMA).weekday() == 6 and v.get('settimana'):
         casi = v['settimana']
-        righe.append(f"\nUltimi 7 giorni · Prezzo finale nella fascia centrale in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}.")
-    righe.extend(['\n<i>Fascia stimata per il prezzo finale. Durante la giornata sono possibili oscillazioni più ampie.</i>', LINK])
+        righe.append(f"\nUltimi 7 giorni · Il prezzo è finito dentro la fascia «1 probabilità su 2» in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}. Se le stime sono giuste, deve succedere circa la metà delle volte.")
+    righe.extend(['\n<i>La fascia riguarda il prezzo alla scadenza. Durante la giornata il prezzo può uscirne e rientrare: succede quasi tutti i giorni.</i>', LINK])
     return '\n'.join(righe)

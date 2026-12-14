@@ -40,16 +40,35 @@ def test_v2():
         at = ora+timedelta(hours=h)
         registro['items'].append(dict(at=at.isoformat(),turno='sera',p0=102,analisi=a,
             scadenze={str(n):(at+timedelta(days=n)).isoformat() for n in (1,30,90)},
-            band=v['band'],direzione=None,segnali={}))
+            band=v['band'],direzione=None,segnali={},pubblicata=h!=14))
     arbitro.verifica(registro,ora+timedelta(days=91),get)
     assert len(registro['checks'])==9
     assert strategia.punteggi(registro)['dinamica']['n']==2
+    registro['items'][1]['pubblicata'] = False  # quella delle +14 ore era già esclusa per sovrapposizione
+    registro['items'][2]['pubblicata'] = False  # non pubblicata: fuori dai punteggi
+    assert strategia.punteggi(registro)['dinamica']['n']==1
     r['verifica']=v
     for sera in (False,True):
         testo=diario.report_mattino(r,sera=sera)
         assert '102 $' in testo and 'favorito' not in testo and '24 ore' in testo
+        assert '1 probabilità su 2' in testo and 'mista' not in testo
+    import controlli
+    giusto = dict(price=47600, verifica=dict(prezzo_base=47650, at=ora.isoformat(), quote=[30,40,30],
+        band=[None,[45500,47000,47650,48300,49900]],
+        analisi=dict(fase=dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490}))))
+    testo = 'Bitcoin a 47.650 $'
+    assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(minutes=5)) == []
+    assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(hours=2))  # previsione vecchia
+    assert controlli.problemi(dict(giusto, price=40000), testo, 'mattina', ora+timedelta(minutes=5))  # prezzi incoerenti
+    assert controlli.problemi(giusto, testo + ' None', 'mattina', ora+timedelta(minutes=5))  # segnaposto
+    rotta = dict(giusto, verifica=dict(giusto['verifica'], band=[None,[45500,48300,47650,47000,49900]]))
+    assert controlli.problemi(rotta, testo, 'mattina', ora+timedelta(minutes=5))  # fascia non ordinata
+    assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(minutes=5)) == []
     assert strategia.punteggi({'items':[], 'checks':[]})=={}
     assert strategia.classe(.99,.01)==strategia.classe(1.01,.01)==1
+    giu = dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490})
+    assert strategia.fase is not None and 'sotto tutte e 5' in diario.tendenza(giu)
+    assert 'sotto 3 medie' in diario.tendenza(dict(giu, chiusura=65000))
 
 
 if __name__=='__main__':

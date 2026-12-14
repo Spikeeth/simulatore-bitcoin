@@ -26,24 +26,40 @@ def campioni(hist):
         yield d,p,v30,(*sopra, sett['pendenza60'] > 0, sett['distanza52'] < -.2, v7 > v30)
 
 
-def confronto(dati, h, dinamica):
+def confronto(dati, h, dinamica, separate=False):
+    """Origini giornaliere (finestre sovrapposte). L'addestramento usa solo origini il cui esito è già
+    maturato alla chiusura dell'origine valutata (k + h <= i). Con separate=True: origini distanti h (versione 2.0.1)."""
+    def esito(j):
+        soglia = (.3*dati[j][2] if dinamica else .01)*sqrt(h)
+        return classe(dati[j+h][1]/dati[j][1], soglia)
     base = [1,1,1]
     gruppi = [[[1,1,1],[1,1,1]] for _ in NOMI]
-    for i in range(0,len(dati)-h,h):
-        d,p,sig,stati = dati[i]
-        soglia = (.3*sig if dinamica else .01)*sqrt(h)
-        y = classe(dati[i+h][1]/p,soglia)
-        conti = [base]+[g[int(s)] for g,s in zip(gruppi,stati)]
-        if d >= '2024-01-01':
-            yield [brier([n/sum(c) for n in c],y) for c in conti]
-        for c in conti:
+    def impara(k):
+        y = esito(k)
+        for c in [base]+[g[int(s)] for g,s in zip(gruppi,dati[k][3])]:
             c[y] += 1
+    k = 0
+    for i in range(0, len(dati)-h, h if separate else 1):
+        if separate:
+            pronti = range(k, i)
+            k = i
+            # nella versione separata si impara solo dalle origini valutate, come prima
+            pronti = [j for j in pronti if j % h == 0]
+        else:
+            pronti = range(k, max(k, i-h+1))
+            k = max(k, i-h+1)
+        for j in pronti:
+            impara(j)
+        d,p,sig,stati = dati[i]
+        y = esito(i)
+        if d >= '2024-01-01':
+            yield [brier([n/sum(c) for n in c],y) for c in [base]+[g[int(s)] for g,s in zip(gruppi,stati)]]
 
 
-def intervallo(righe,h):
+def intervallo(righe,blocco_giorni):
     rng = Random(42)
     n = len(righe)
-    blocco = (30+h-1)//h
+    blocco = blocco_giorni
     stime = []
     for _ in range(1000):
         indici = []
@@ -59,10 +75,13 @@ if __name__ == '__main__':
     hist = json.loads((Path(__file__).resolve().parents[1]/'history.json').read_text())['p'][:-1]
     assert all(date.fromisoformat(a[0])+timedelta(days=1)==date.fromisoformat(b[0]) for a,b in zip(hist,hist[1:]))
     dati = list(campioni(hist))
+    import sys
+    separate = '--separate' in sys.argv
     for h in (1,7,30,90):
         for dinamica in (False,True):
-            righe = list(confronto(dati,h,dinamica))
+            righe = list(confronto(dati,h,dinamica,separate))
             base,*altri = map(mean,zip(*righe))
-            print(h,'dinamica' if dinamica else 'fissa',len(righe), 'Brier base',round(base,4))
-            for nome,x,(lo,hi) in zip(NOMI,altri,intervallo(righe,h)):
+            blocco = (30+h-1)//h if separate else max(30,h)
+            print(h,'dinamica' if dinamica else 'fissa',len(righe), 'Brier base',round(base,4), f'(blocchi da {blocco} origini)')
+            for nome,x,(lo,hi) in zip(NOMI,altri,intervallo(righe,blocco)):
                 print(f'  {nome} {1-x/base:.2%} [{lo:.2%}, {hi:.2%}]')

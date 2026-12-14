@@ -660,7 +660,8 @@ function chartText(c) { const p0 = () => MC.p0;
       el("p", {textContent:`Fascia centrale del prezzo finale a 7 giorni ${intervallo(V.band[7])}. A 30 giorni ${intervallo(V.analisi.fasce[30])} (stima sperimentale).`})
     ];
     if (fase) {
-      dettagli.push(el("p", {textContent:`Tendenza settimanale ${fase.fase} al ${fase.al}. Chiusura ${usd(fase.chiusura)}.`}));
+      const sotto = fase.sotto ?? (fase.medie ? Object.values(fase.medie).filter(m => fase.chiusura < m).length : null);
+      dettagli.push(el("p", {textContent:`Chiusura settimanale del ${fase.al}: ${usd(fase.chiusura)}` + (sotto != null ? `, sotto ${sotto} medie su ${Object.keys(fase.medie || {}).length}.` : ".") + ` Ordine delle medie: ${fase.fase} (rialzista solo se prezzo > 5 > 10 > 20 > 60 > 223 settimane, ribassista con l’ordine opposto).`}));
       if (fase.medie) {
         const valori = Object.entries(fase.medie).map(([n, prezzo]) => `${n} settimane ${usd(prezzo)}`);
         dettagli.push(el("p", {textContent:"Medie mobili semplici · " + valori.join(" · ")}));

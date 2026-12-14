@@ -52,6 +52,16 @@ def project(hist, p0, sig, days=21, n=4000, seed=1, prezzi24=None):
 def realized_sig(hist, n=30):
     r = returns(hist)[-n:]; return math.sqrt(sum(x*x for x in r)/len(r))
 
+def segna_pubblicata(at):
+    """Dopo l'invio nel canale: solo le previsioni pubblicate entrano nelle verifiche e nei punteggi."""
+    data = load()
+    for x in data.get('items', []):
+        if x['at'] == at:
+            x['pubblicata'] = True
+    with open(FILE + '.tmp', 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    os.replace(FILE + '.tmp', FILE)
+
 def load():
     if os.path.exists(FILE): return json.load(open(FILE))
     return {'k90': dict(K90_0), 'k50': dict(K50_0), 'items': [], 'checks': []}
@@ -149,7 +159,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     if not data['items'] or data['items'][-1]['at'] != at:
         data['items'].append(nuova)
     corrente = data['items'][-1]
-    turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera')]
+    turni = [x for x in data['items'] if x.get('turno') in ('mattina', 'sera') and (strategia.pubblicata(x) or x['at'] == at)]
     prima = next((x for x in reversed(turni) if x['at'] < at), None)
     if prima:
         prima = {k: prima[k] for k in ('at','p0','quote')}
