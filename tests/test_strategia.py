@@ -30,7 +30,7 @@ def test_v2():
     assert v['prezzo_base']==102 and v['at']==ora.isoformat()
     a = v['analisi']
     assert a['fase']['al']=='2026-12-13'
-    assert a['fase']==strategia.fase(hist[:-1],ora.date())
+    assert a['fase']==strategia.fase([(d,p) for d,p in hist if d < ora.date().isoformat()],ora.date())
     assert a['prove']['fissa']['soglia']==.01
     assert a['prove']['dinamica']['soglia'] != .01
     for prova in a['prove'].values():

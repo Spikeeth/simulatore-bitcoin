@@ -126,6 +126,16 @@ def main(prova=False):
     if not prova: json.dump(st, open(STATO, 'w'))
 
 if __name__ == '__main__':
+    if '--prova' not in sys.argv:
+        try:
+            import squeeze
+            if '--ciclo' in sys.argv:
+                from threading import Thread
+                Thread(target=squeeze.run, daemon=True).start()
+            else:
+                squeeze.run(once=True)
+        except Exception as exc:
+            print('Esperimento privato non avviato', type(exc).__name__)
     if '--ciclo' in sys.argv:
         while True:
             try: main(); esito('allarme momento caldo (giro completo)')
