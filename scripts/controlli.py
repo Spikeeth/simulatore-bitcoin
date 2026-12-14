@@ -60,6 +60,9 @@ def problemi(r, testo, turno=None, ora=None):
         larga = (b[3] - b[1]) / p0
         if not .002 <= larga <= .2:
             out.append(f'fascia «1 probabilità su 2» larga {larga:.1%}: non plausibile')
+    for e in r.get('medie_eventi') or []:
+        if not _numero(e.get('media')) or not .5 < e['media']/p0 < 2:
+            out.append(f"media mobile {e.get('n')} ({e.get('tf')}) non plausibile: {e.get('media')}")
     q = v.get('quote')
     if q is not None and sum(q) != 100:
         out.append(f'le percentuali degli scenari sommano a {sum(q)}')

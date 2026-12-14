@@ -31,7 +31,16 @@ Sul campione chiuso il 13 dicembre 2026, con origini giornaliere, sono disponibi
 ## Registro delle prove (tutte, anche quelle superate da scelte successive)
 
 1. **2.0.0, 14/12 mattina** — medie a 50 e 200 settimane, pendenza della 50, calo dal massimo a 52 settimane, volatilità 7/30. Origini distanti h. 32 confronti: nessun limite inferiore dell’intervallo sopra zero.
-2. **2.0.1, 14/12 pomeriggio** — medie sostituite con 5, 10, 20, 60 e 223 settimane, pendenza della 60. Origini distanti h. 40 confronti: nessun limite inferiore sopra zero. La media a 223 settimane l’ha proposta Eric: l’ha usata uno scalper noto. Non è stata scelta guardando i nostri dati, ma chi l’ha trovata può averla ricavata dallo stesso storico di Bitcoin: non è quindi una prova indipendente. Da registrare nome e fonte originale dello scalper.
+2. **2.0.1, 14/12 pomeriggio** — medie sostituite con 5, 10, 20, 60 e 223 settimane, pendenza della 60. Origini distanti h. 40 confronti: nessun limite inferiore sopra zero. La serie 5, 10, 20, 60 e 223 l’ha proposta Eric, che garantisce per la fonte: è il set del trader «Scalping The Bull» (Bullweb), pubblicato come indicatori open source su TradingView (script BWlC3Zv7 e owo7nYz4). Verificato il 14/12: lì le medie sono **esponenziali** (EMA 5, 10, 60, 223, più una media aggiuntiva a 20) e i timeframe indicati sono 1, 5 e 30 minuti e giornaliero. Non è stata scelta guardando i nostri dati, ma chi l’ha trovata può averla ricavata dallo stesso storico di Bitcoin: non è una prova indipendente.
 3. **2.0.2, 14/12 sera** — stessi parametri della 2.0.1, origini giornaliere. 64 confronti: nessun limite inferiore sopra zero; a 30 giorni con soglia fissa media10, media20, media60 e calo52 peggiorano le frequenze storiche (limite superiore sotto zero).
 
 Totale: 136 confronti, di cui 72 su campioni non sovrapposti. Con intervalli al 95% ci si aspettano alcune esclusioni dello zero per puro caso: un singolo risultato positivo non basta mai per dare peso a un parametro.
+
+## Medie nel canale (2.0.3, 14/12/2026)
+
+Richiesta di Eric: non ripetere a ogni report che Bitcoin è sotto (o sopra) le medie. Nel canale si scrive solo quando succede qualcosa sulle **EMA 5, 10, 20, 60 e 223 calcolate su candele giornaliere e da 4 ore** (`scripts/medie.py`, 1000 candele Binance per timeframe, così la EMA 223 parte da una base stabile):
+- incrocio: l’ultima candela chiusa ha chiuso dall’altra parte della media;
+- tocco ripetuto: la media è stata toccata da massimo o minimo senza chiudere oltre, almeno 2 volte nelle ultime 10 candele;
+- vicino: prezzo entro 0,5% (giornaliero) o 0,3% (4 ore) dalla media.
+
+Ogni evento si scrive una sola volta (chiave timeframe-media-tipo-candela in `stato.json`). Soglie provvisorie. Sono fatti, non previsioni: peso direzionale zero. Da misurare: cosa fa il prezzo nelle 24 ore e nei 7 giorni dopo ciascun tipo di evento, contro le frequenze storiche. Le medie settimanali del confronto storico sono ancora semplici (SMA): per fedeltà alla fonte va rifatta la prova anche con EMA.

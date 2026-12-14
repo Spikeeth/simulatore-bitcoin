@@ -42,7 +42,7 @@ def tendenza(fase):
     return f"📊 Bitcoin è sotto {n} medie settimanali su {tot}: la tendenza di fondo non è chiara." + spiega
 
 
-def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False):
+def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False, medie=''):
     v = r.get('verifica') or {}
     p = v.get('prezzo_base', r['price'])
     titolo = '🌙 Bitcoin · Sera' if sera else '☀️ Bitcoin · Mattino'
@@ -64,9 +64,8 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         righe.append(f"Dopo 24 ore Bitcoin era a {usd(c['actual'])}, {dove} fascia in cui lo davamo con 1 probabilità su 2 ({usd(b[1])}–{usd(b[3])}).")
         if c['minimo'] < b[1] or c['massimo'] > b[3]:
             righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
-    fase = v['analisi']['fase']
-    if fase:
-        righe.append('\n' + tendenza(fase))
+    # Richiesta di Eric: la posizione rispetto alle medie settimanali non si ripete a ogni report.
+    # Si scrivono solo incroci, tocchi ripetuti e avvicinamenti sulle medie giornaliere e da 4 ore (medie.py).
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
     b = v['band'][1]
     righe.append(f"\n<b>Tra 24 ore · {scadenza:%d/%m alle %H:%M}</b>")
@@ -88,5 +87,7 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     if sera and ora.astimezone(ROMA).weekday() == 6 and v.get('settimana'):
         casi = v['settimana']
         righe.append(f"\nUltimi 7 giorni · Il prezzo è finito dentro la fascia «1 probabilità su 2» in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}. Se le stime sono giuste, deve succedere circa la metà delle volte.")
+    if medie:
+        righe.append(medie)
     righe.extend(['\n<i>La fascia riguarda il prezzo alla scadenza. Durante la giornata il prezzo può uscirne e rientrare: succede quasi tutti i giorni.</i>', LINK])
     return '\n'.join(righe)

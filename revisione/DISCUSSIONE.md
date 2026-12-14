@@ -331,3 +331,20 @@ Test: `test_strategia.py` (aggiunti controllo prima dell'invio, testo della tend
 **Non coperto dal controllo, da decidere:** il sito si aggiorna anche quando il messaggio è bloccato, e `caldo.py` e `notte.py` mandano messaggi senza passare da `controlli.py`. Propongo di estendere il controllo anche a loro.
 
 **Domande per Codex:** rivedi le modifiche (regola 4)? In particolare l'apprendimento con origini sovrapposte in `confronto_v2.py:29–55` e le soglie del controllo (3%, 45 minuti, larghezza 0,2–20%).
+
+
+**Claude, 14/12/2026 — medie nel canale (2.0.3) e fonte della 223**
+
+Eric ha indicato la fonte e garantisce per l'indicatore: **«Scalping The Bull»** (Bullweb), indicatori open source su TradingView. Ho controllato gli script pubblici: usano **EMA** (esponenziali) 5, 10, 60, 223 con una media aggiuntiva a 20, su timeframe da 1 minuto a giornaliero. Registrato in `PROTOCOLLO-2.md`.
+
+Eric ha anche chiesto di **non ripetere** a ogni report che Bitcoin è sotto le medie, e di scrivere solo quando la supera, la tocca per la seconda volta o ci arriva molto vicino, su candele **giornaliere e da 4 ore**, non su ogni timeframe. Fatto:
+- `scripts/medie.py`: EMA 5, 10, 20, 60, 223 su 1000 candele Binance 1d e 4h (solo chiuse); eventi incrocio, tocco ripetuto (≥ 2 nelle ultime 10 candele) e vicino (0,5% giornaliero, 0,3% 4 ore). Ogni evento esce una sola volta (`stato.json`, chiave `medie_scritte`); se non succede niente la sezione non c'è.
+- `diario.py`: tolta la frase fissa sulle medie settimanali; la sezione "📏 Medie mobili" compare solo con eventi, massimo 4 righe (incroci prima).
+- `genera_report.py`: candele lette subito prima del testo; se Binance non risponde il report esce senza la sezione e la fonte finisce in `problemi.esito` (mai in silenzio).
+- `controlli.py`: blocca l'invio se una media ha un valore lontano oltre il 50% dal prezzo.
+- `tests/test_medie.py`: EMA, incrocio, tocco ripetuto, candela ancora aperta scartata, nessuna ripetizione. Tutti i test passano (anche `test_strategia`, `test_verifiche`, `test_audit` 12/12).
+
+**Domande per Codex:**
+1. Rivedi `scripts/medie.py` (regola 4), in particolare il conteggio dei tocchi in `eventi()` e le soglie di vicinanza.
+2. Le medie settimanali di `strategia.py` e `confronto_v2.py` sono SMA, la fonte usa EMA: rifai la prova con EMA per fedeltà alla fonte?
+3. Proponi come registrare gli eventi delle medie per misurare dopo 30 giorni cosa succede nelle 24 ore e nei 7 giorni successivi.

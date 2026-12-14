@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from statistics import mean
 from math import log, sqrt
 
-VERSIONE = '2.0.2'
+VERSIONE = '2.0.3'
 # Cambia solo quando cambia il calcolo delle probabilità a 24 ore: i punteggi dal vivo non ripartono per testi o medie descrittive.
 MODELLO = 'prob24-1'
 MODELLI_COMPATIBILI = {'2.0.0': MODELLO, '2.0.1': MODELLO}

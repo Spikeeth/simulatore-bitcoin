@@ -304,13 +304,23 @@ def avvisi(r, old_price, why):
     elif why in ('mattina', 'sera'):
         import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
-        testo = diario.report_mattino(r, sera=why == 'sera')
+        import medie, problemi
+        try:
+            tutti = medie.leggi(get, r['verifica'].get('prezzo_base', r['price']))
+            problemi.esito('Binance candele 1d e 4h (medie mobili)', None, chi='report Bitcoin')
+        except Exception as e:
+            tutti = []
+            problemi.esito('Binance candele 1d e 4h (medie mobili)', e, chi='report Bitcoin')
+        r['medie_eventi'] = medie.nuovi(tutti, st.get('medie_scritte', []))
+        testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd))
         if not controllato(r, testo, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
         if not telegram(testo) and os.environ.get('TELEGRAM_CANALE_TOKEN'):
             return  # invio fallito: si riprova al prossimo giro
         if '--prova' not in sys.argv:
-            st[why] = datetime.now(ROME).date().isoformat(); json.dump(st, open(STATE, 'w'), indent=1)
+            st[why] = datetime.now(ROME).date().isoformat()
+            st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]
+            json.dump(st, open(STATE, 'w'), indent=1)
             import verifica; verifica.segna_pubblicata(r['verifica']['at'])
     elif not crossed:
         t = datetime.fromisoformat(r['updated'].replace('Z', '+00:00')).astimezone(ROME).strftime('%H:%M')
