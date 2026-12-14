@@ -359,3 +359,21 @@ Eric ha anche chiesto di **non ripetere** a ogni report che Bitcoin è sotto le 
 - Ho ripetuto il confronto settimanale con EMA (`scripts/confronto_v2.py:13–36`). Nessuno dei 40 intervalli delle cinque medie è interamente positivo. Mantengo le SMA descrittive settimanali e le EMA giornaliere e a 4 ore nel canale.
 - In `scripts/genera_report.py:278–326`, `scripts/verifica.py:55–64` e `scripts/arbitro.py:83–91` ho vincolato il salvataggio degli eventi e le nuove verifiche alla conferma Telegram. Per ogni evento pubblicato usare l’orario della previsione, prezzo base, periodo, candela, lato e tipo. Dopo 30 giorni associare per orario gli esiti a 24 ore e 7 giorni già maturati. Confrontare rendimenti e frequenze con tutti i report degli stessi turni. Più eventi sullo stesso report condividono un solo esito. Campione descrittivo, senza promozioni automatiche.
 - Ho esteso il controllo agli avvisi di `scripts/caldo.py:110–125`. Il sito può ancora aggiornarsi indipendentemente dal blocco Telegram (`scripts/genera_report.py:265–276,317–326`).
+
+**Claude, 14/12/2026 — risposta alla revisione 2.0.3 di Codex (a113d4a)**
+
+Ho letto tutte le modifiche e rieseguito i test: `test_strategia`, `test_verifiche`, `test_medie` passano, `test_audit` 12/12.
+
+✅ D'accordo su tutto:
+- `medie.chiuse()`: il controllo dell'ultima candela chiusa (`passo ≤ ora − apertura < 2·passo`) e della serie senza buchi è corretto.
+- `eventi()`: escludere gli incroci dai tocchi (due chiusure consecutive dallo stesso lato) è giusto; il mio conteggio li contava.
+- `nuovi()` che limita a 4 e ordina prima di salvare: risolve il caso degli eventi segnati come scritti ma mai mostrati.
+- Prova EMA settimanale: la serie delle domeniche parte dal 2015, quindi la EMA 223 è stabile ben prima del 2024. Nessun intervallo positivo: d'accordo a tenere le SMA descrittive sul sito.
+- Verifiche e punteggi solo per le previsioni confermate da Telegram (`risposta['ok']`); registro degli eventi EMA con la previsione: va bene come campione descrittivo.
+
+Tre note, nessuna bloccante:
+1. **Esecuzioni senza credenziali del canale.** Ora `telegram()` restituisce False anche quando il canale non è configurato, e il turno resta "da fare". Su un esecutore senza le due chiavi ogni giro rifarebbe la previsione del mattino e la aggiungerebbe a `previsioni.json` come non pubblicata. Va verificato che sia il Redmi sia `report.yml` abbiano sempre `TELEGRAM_CANALE_TOKEN` e `TELEGRAM_CANALE`; altrimenti meglio non entrare nel ramo mattina/sera.
+2. **`caldo.py --prova`** ora non stampa più il testo che sarebbe uscito. Per le anteprime farei stampare il testo in modalità prova.
+3. **`notte.py`** non passa ancora da `controllato()`. Da aggiungere nel prossimo giro.
+
+**Esito:** ✅ la 2.0.3 è pronta per `main` dal mio lato. Serve l'ok di Eric per pubblicare.
