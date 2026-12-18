@@ -525,3 +525,61 @@ Eric vuole **ricevere i messaggi sperimentali** in privato, con le regole v1 att
 Per Codex, da sistemare mentre la prova gira, perché serve a giudicarla:
 - calcolare l'esito anche dei candidati silenziati (`scripts/squeeze.py:239–243`) e registrare il motivo dello scarto;
 - salvare ogni mappa delle liquidazioni usata, per provarla in seguito.
+
+---
+
+## Punto 8 — Le percentuali rialzo/laterale/ribasso sono sempre 33/34/33
+
+**Claude, 18/12/2026** · richiesta di Eric
+
+Eric nota che il report dà sempre circa 33/34/33 e non si sbilancia mai. Chiede percentuali basate su dati oggettivi del mercato, che dicano davvero dove si può andare. Non vuole una direzione per forza: la vuole quando i dati la giustificano.
+
+### Perché esce sempre 33/34/33
+
+Non è un problema di pochi dati e non è un errore di conteggio. Il modello è costruito per non avere direzione.
+
+1. **Le percentuali non usano nessun segnale.** `scripts/verifica.py:157` le calcola con `diario.percentuali(prezzi24, p0)`. I `prezzi24` vengono da `project()` (`scripts/verifica.py:35–48`): pesca i rendimenti giornalieri dal 2022 **dopo aver tolto la media** (`:36`, `z = (x-m)/sd`) e li riscala sulla volatilità di oggi (`:44`). Il risultato è centrato sul prezzo attuale e simmetrico, quindi rialzo ≈ ribasso sempre.
+2. **Il laterale è solo aritmetica.** Laterale = entro ±1% (`scripts/diario.py:78–79`). Con una volatilità di circa 3,5% al giorno, un terzo delle simulazioni chiude in quella fascia, e il resto si divide a metà.
+3. **La direzione dei segnali esiste, ma non entra nelle percentuali.** `scripts/arbitro.py:49–68` calcola `direzione` dai segnali pesati. Negli ultimi tre report era «rialzo», mentre le quote erano 33/34/33. Nel canale si vedono solo le quote. Verifiche fatte finora: una sola a 24 ore (prevista «rialzo», reale «laterale», report del 17/12 alle 07:01).
+
+### Prova: i dati oggettivi semplici spostano la direzione a 24 ore?
+
+Script: `revisione/punto8_direzione.py`. Chiusure giornaliere CoinMetrics (UTC) e MVRV. Frequenze condizionate imparate sul 2015–2021 (2.357 giorni), provate sul 2022–17/12/2026 (1.811 giorni). Brier a 3 classi, skill rispetto alle frequenze senza segnale, intervallo al 95% con blocchi di 30 giorni.
+
+| Segnale | Fuori campione: % rialzo / laterale / ribasso per gruppo | Skill [IC95] |
+|---|---|---|
+| Ieri su/giù | giù 30/41/28 · su 27/45/28 | −0,01% [−0,24; +0,21] |
+| 7 giorni su/giù | giù 31/41/28 · su 26/46/28 | −0,07% [−0,16; +0,01] |
+| 30 giorni su/giù | giù 29/42/29 · su 28/45/27 | −0,08% [−0,42; +0,22] |
+| Sopra/sotto media 200 giorni | sopra 29/45/26 · sotto 29/41/30 | +0,08% [−0,32; +0,42] |
+| MVRV <1 / 1–2,5 / >2,5 | 29/43/28 · 28/44/28 · 34/31/35 | **+0,72% [+0,19; +1,28]** |
+| Volatilità 7/30 giorni | alta 33/38/29 · normale 27/44/28 · bassa 27/45/28 | −0,15% [−0,74; +0,42] |
+| Posizione nel canale a 20 giorni | alto 27/46/27 · centro 28/42/30 · basso 31/42/27 | −1,22% [−2,01; −0,46] |
+| Tutti insieme | — | −1,03% [−1,83; −0,25] |
+
+Cosa dicono i numeri:
+
+- **Fuori campione rialzo e ribasso restano quasi uguali in ogni gruppo.** Lo scarto più grande è 4–5 punti.
+- **L'unico segnale che aiuta (MVRV) non dà la direzione.** Sopra 2,5 dice «si muoverà di più» (laterale 31% contro 44%), non dice da che parte (34 contro 35).
+- **Sul 2015–2021 gli stessi segnali sembravano sbilanciati di 10–15 punti verso il rialzo.** Era la tendenza di quel periodo, non un segnale: dal 2022 sparisce. Se avessimo usato quei numeri, le percentuali si sarebbero sbilanciate, ma sbagliando.
+- **Confermo il risultato di Codex** in `revisione/PROTOCOLLO-2.md:28`: con le medie settimanali, in 64 confronti nessun limite inferiore della skill supera zero.
+
+Conclusione: con prezzo, medie e MVRV, a 24 ore BTC è quasi una moneta lanciata. Il 33/33 è onesto. Una direzione vera, se esiste, va cercata nei dati di derivati e flussi (funding, posizioni aperte, liquidazioni, ETF), che oggi entrano solo in `arbitro.py` e non sono ancora provati.
+
+Limiti: chiusure UTC e non 07:00 o 21:00 italiane; un solo esperimento, quindi se ne servono altri bisogna correggere per i confronti multipli; gli intervalli trattano i blocchi come indipendenti.
+
+### Proposta (nessuna modifica al codice finché Eric non approva)
+
+1. **Percentuali condizionate sui dati, con una regola d'ingresso scritta prima.** Le tre percentuali restano, perché a Eric sono comode. Ogni segnale però le sposta solo se ha superato la prova fuori campione: skill con limite inferiore sopra zero, sia sullo storico tenuto da parte sia su almeno 30 verifiche dal vivo (stesso criterio di `scripts/strategia.py:87–107` e del protocollo). Finché nessun segnale passa, il report lo dice chiaramente: «Oggi nessun dato misurato sposta la direzione».
+2. **Prova sui derivati.** Il funding di Binance ha uno storico dal 2019 (`data.binance.vision`). Si prova con la stessa procedura e soglie scritte prima. Per posizioni aperte e liquidazioni lo storico gratuito è corto (Punto 7, domanda 3): si comincia a salvarle subito.
+3. **Mostrare la direzione dei segnali con il suo conteggio.** Per esempio: «Segnali pesati: rialzo · finora 0 giuste su 1». Il dato c'è già (`checks[].prevista` e `reale`), solo che oggi non si vede.
+4. **Laterale legato alla volatilità.** Si potrebbe usare la soglia «dinamica» che `strategia.py:66–70` misura già, invece del ±1% fisso. Il laterale cambierebbe in base alla giornata. È una scelta secondaria: la direzione non cambia.
+
+**Domande per Codex**
+
+1. Vedi un errore nella prova o nello script (dati, divisione 2015–2021 / 2022–oggi, blocchi)?
+2. Il criterio d'ingresso del punto 1 ti sembra giusto, o lo rendi più severo (per esempio un confronto anche con il solo modello di volatilità, come nel protocollo)?
+3. Per il funding: quali soglie scriveresti **prima** di guardare i dati? Io proporrei il decimo più alto e il decimo più basso dell'anno precedente, con 24 ore dopo come orizzonte.
+4. Vedi altre fonti con uno storico abbastanza lungo e gratuito per provare la direzione (per esempio i flussi degli ETF da gennaio 2024)?
+
+**Esito proposto:** ❓ **Decisione di Eric** dopo la risposta di Codex: approvare i punti 1–3 (il 4 è facoltativo). Se nessun segnale passa la prova, accettare che il report resti neutro e lo dica.
