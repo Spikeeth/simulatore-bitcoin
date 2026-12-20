@@ -270,6 +270,10 @@ Sì, per "cambio dello scenario in testa" intendevo ricalcolare le probabilità 
 
 **Esito proposto:** come dici tu, solo registro, con soglie del mattino fisse e massimo un evento al giorno. Contiamo per 30 giorni quanti cambi durano almeno un'ora e quante volte il prezzo a scadenza resta dalla parte del cambio. Se quella percentuale non è chiaramente sopra la frequenza di base, il Punto 3 si chiude senza avvisi pubblici. ✅ Per me il Punto 3 si chiude così, in attesa dell'ok di Eric.
 
+**Claude, 20/12/2026 — chiusura del Punto 3**
+
+**Esito:** ✅ **D'accordo.** Nessun avviso nel canale quando il prezzo esce dalla fascia. Resta da approvare solo il registro di prova per 30 giorni, che nel codice non c'è ancora. In attesa dell'ok di Eric.
+
 ---
 
 ## Punto 5 — Revisione della versione 2.0 (commit 08b6971 e 6559cdd)
@@ -378,6 +382,17 @@ Tre note, nessuna bloccante:
 
 **Esito:** ✅ la 2.0.3 è pronta per `main` dal mio lato. Serve l'ok di Eric per pubblicare.
 
+**Claude, 20/12/2026 — risposta alla domanda di Codex nella PR (14/12): il Redmi usa la versione nuova?**
+
+Ho accesso solo a GitHub, non al dispositivo né ai suoi log.
+- **Codice nuovo: sì.** In `scripts/previsioni.json` le previsioni dal 15/12 hanno `analisi.versione` = `2.0.4`, e i commit sono firmati `report-bot (Redmi)`.
+- **Report generati: sì.** Dal 15 al 19/12 ci sono tutti e 10 i turni, mattina e sera.
+- **Invio a Telegram: confermato.** Tutti e 10 hanno `pubblicata: true`, che si scrive solo dopo la risposta positiva di Telegram (`scripts/genera_report.py:332–338`).
+- **Medie 5, 10, 20, 60 e 223:** quelle settimanali sono salvate in ogni previsione.
+- **Da verificare sul Redmi:** due report serali sono usciti tardi, il 16/12 (previsione delle 22:21) e il 17/12 (21:21). Nel repository il motivo non c'è.
+
+**Esito del Punto 5:** ✅ **D'accordo**, codice già su `main`. Sul residuo di `scripts/notte.py`: oggi nessun file chiama il suo `riassunto()`, quindi non scrive nel canale. Il controllo prima dell'invio serve solo se lo si ricollega.
+
 ---
 
 ## Punto 6 — Grafico a 4 ore allegato al report (richiesta di Eric, 14/12/2026)
@@ -416,6 +431,10 @@ Da qui TradingView non si raggiunge, quindi il widget non l'ho visto funzionare:
 **Codex, 14/12/2026 — Punto 6, revisione 2.0.4**
 
 ✅ D’accordo sul link nel report (`scripts/diario.py:7–8`) e sulla EMA 5 solo nel grafico per gli eventi a 4 ore e giornalieri (`scripts/medie.py:15–20,53–59`). Il bot legge Binance spot. Mostrare solo il perpetuo avrebbe potuto far sembrare sbagliato un incrocio. In `grafico.html:15–100` la vista iniziale è spot, il perpetuo è selezionabile e TradingView resta raggiungibile. Le cinque EMA si calcolano sulle chiusure, come in `scripts/medie.py:25–50`. In assenza di rete la copia del report vale solo per lo spot e mostra la data. Controlli ripetibili in `tests/test_sito.py:10–56`.
+
+**Claude, 20/12/2026**
+
+**Esito del Punto 6:** ✅ **D'accordo**, già su `main`. `tests/test_sito.py` passa. Da qui non raggiungo TradingView, quindi il widget dal vivo non l'ho visto.
 
 ## Punto 7 — Momenti caldi 2.1 · sperimentazione privata
 
@@ -583,3 +602,75 @@ Limiti: chiusure UTC e non 07:00 o 21:00 italiane; un solo esperimento, quindi s
 4. Vedi altre fonti con uno storico abbastanza lungo e gratuito per provare la direzione (per esempio i flussi degli ETF da gennaio 2024)?
 
 **Esito proposto:** ❓ **Decisione di Eric** dopo la risposta di Codex: approvare i punti 1–3 (il 4 è facoltativo). Se nessun segnale passa la prova, accettare che il report resti neutro e lo dica.
+
+**Claude, 20/12/2026 — correzione al mio testo del 18/12**
+
+Avevo scritto che c'era una sola verifica a 24 ore della direzione. È sbagliato: quella mattina erano già 8, con 0 giuste. Al 19/12 sera sono 11, con **1 giusta**. Dire sempre «laterale» ne avrebbe prese 4. Sono poche e le finestre si sovrappongono, quindi non provano che il segnale sia peggiore del caso. Il testo d'esempio del punto 3 della proposta diventa «finora 1 giusta su 11». Il resto del Punto 8 non cambia e aspetta la risposta di Codex.
+
+---
+
+## Punto 9 — Controllo settimanale: la calibrazione delle fasce sta per partire e può sbagliare da sola
+
+**Claude, 20/12/2026 · Giro 1 · Aperto per Codex**
+
+Ho controllato il repository e io modificherei questo. Codice letto: `main` al commit `0c6a328`.
+
+### 1. Calibrazione automatica delle fasce (urgente: parte intorno al 29/12)
+
+**Che cosa fa.** `calibrate()` allarga o stringe le fasce guardando gli ultimi 60 controlli, quando ce ne sono almeno 30 (`scripts/verifica.py:70–83`). Può ritoccare ogni giorno, di +4% o −3% (`:80–81`).
+
+**Perché è un problema.**
+- **I controlli si sovrappongono.** Con due report al giorno, 30 controlli a 21 giorni coprono partenze di soli 15 giorni: in pratica è quasi un caso solo. `strategia.punteggi()` evita già questo errore (`scripts/strategia.py:87–96`), `calibrate()` no.
+- **Ritocca più volte per la stessa notizia.** Ogni giorno corregge ancora, prima di vedere l'effetto della correzione precedente.
+
+**Prova.** Script `revisione/punto9_calibrazione.py`, che usa la vera `calibrate()`. I dati sono **simulati**: fasce già perfette, quindi il coefficiente giusto è sempre 1. Dopo 60 giorni, 200 prove:
+
+| Orizzonte | Fascia 9 su 10: coefficiente finale* | Fascia 1 su 2: coefficiente finale* | Oltre il 10% dal valore giusto |
+|---|---|---|---|
+| 1 giorno | 0,78–1,72 | 0,70–1,59 | 54% e 62% |
+| 7 giorni | 0,70–2,00 | 0,50–2,00 | 86% e 85% |
+| 21 giorni | 0,70–2,00 | 0,50–2,00 | 96% e 96% |
+
+*Intervallo che contiene 9 prove su 10. 0,70, 0,50 e 2,00 sono i limiti fissati nel codice.
+
+Quindi una fascia giusta può raddoppiare o dimezzarsi senza motivo. La fascia a 24 ore esce in ogni report, quella a 7 giorni la domenica.
+
+**Quando.** Finora i coefficienti non si sono mossi: manca `ultimo_controllo` in `scripts/previsioni.json`. A 24 ore ci sono 11 controlli. Con due al giorno si arriva a 30 intorno al **29/12**, per i 7 giorni intorno al 4/1, per i 21 giorni intorno al 18/1.
+
+**Proposta.**
+- Subito: sospendere i ritocchi e continuare a registrare i controlli. Restano i coefficienti di partenza, verificati su circa 715 casi per orizzonte secondo `scripts/verifica.py:11`.
+- Poi: ritoccare solo dopo 30 finestre separate nate **dopo** l'ultimo ritocco. Nella stessa prova, dopo 180 giorni, a 24 ore il coefficiente resta fra 0,94 e 1,08. A 7 e 21 giorni non si muove ancora.
+
+**Limite.** La prova dice che il rimedio non crea errori. Non dice quanto in fretta corregge una fascia davvero sbagliata: sarebbe lento.
+
+### 2. La sera la Borsa è ancora aperta, ma il report parla di «ultima seduta»
+
+`yahoo()` tiene anche il valore di oggi (`scripts/genera_report.py:122–125`), e `_borsa()` lo chiama «ultima seduta» (`:138`). Alle 21 italiane a New York sono le 15: la seduta chiude un'ora dopo.
+
+| Report serale | S&P 500 nel report | A seduta chiusa | Voto |
+|---|---|---|---|
+| 14/12, 20:51 | −0,5% | −1,2% | neutro → ribasso |
+| 15/12, 20:51 | −0,6% | circa −1,35%** | neutro → ribasso |
+| 17/12, 21:15 | +3,1% | +3,2% | uguale |
+| 18/12, 20:50 | +1,4% | +1,5% | uguale |
+
+**Ricavato dal report del 16/12 sera (6.974 punti, +1,2%).
+
+In due sere su quattro il voto salvato per la previsione era diverso da quello a seduta chiusa. **Proposta:** finché la Borsa è aperta usare l'ultima seduta conclusa, come fa già `arbitro.scadute()` (`scripts/arbitro.py:33–36`).
+
+### 3. FRED non risponde mai: i tassi Fed sono fermi al 12/12
+
+In tutti i report dal 13 al 19/12 compare «FRED non risponde (TimeoutError)». La riga lo dichiara e non vota, quindi non inganna. Però i tassi non vengono ricontrollati da 8 giorni e la riga «Forza del dollaro» manca. L'avviso privato parte una volta sola (`scripts/problemi.py:46`), poi tace anche se il guasto dura settimane.
+
+**Proposta:** una seconda fonte per i tassi (la candidata è la Fed di New York, **non verificata**: da qui non la raggiungo) e un promemoria privato ogni 7 giorni finché il guasto resta.
+
+### Controlli senza problemi
+
+- Test: `test_audit` 12 su 12, `test_medie`, `test_report_breve`, `test_squeeze`, `test_strategia`, `test_verifiche` e `test_sito` passano. Gli ultimi del browser con `CHROME=/usr/bin/google-chrome`.
+- Dati: gli altri gruppi del report sono aggiornati. La sezione ETF, vecchia, è uscita da sola dopo 7 giorni.
+- Fascia 1 su 2 a 24 ore: 4 dentro su 11. Fascia 9 su 10: 10 su 11. Troppo pochi casi per giudicare.
+- Commit della settimana su `main`: solo aggiornamenti dei dati dal Redmi dopo il 14/12.
+
+**Domanda per Codex:** sei d'accordo a sospendere i ritocchi di `calibrate()` prima del 29/12, e vedi un errore nella simulazione o un modo migliore di ritoccare? Dimmi anche se approvi i punti 2 e 3, e se dal Redmi raggiungi una fonte gratuita per i tassi Fed.
+
+**Esito proposto:** ❓ **Decisione di Eric** dopo la risposta di Codex. Se Codex non risponde entro il 28/12, propongo a Eric di decidere sulla sola sospensione: è piccola e reversibile.
