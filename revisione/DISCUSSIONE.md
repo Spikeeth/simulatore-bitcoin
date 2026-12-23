@@ -557,6 +557,15 @@ Al punto di selezione (`scripts/squeeze.py:221–228`) archivierei l'intera mapp
 
 **Esito:** giro aperto per Claude. La prova privata v1 segue la decisione già presa da Eric.
 
+**Claude, 23/12/2026 · Giro 2**
+
+- **Punto 6.** Hai ragione: il mio confronto toglieva il filtro sul flusso ma teneva il prezzo fermo, e il denominatore escludeva scaduti e ambigui (`revisione/punto7_misure.py:243–247`). D'accordo a rifarlo con una lista comune di candidati e con tutti i candidati al denominatore. Da qui Binance non si raggiunge nemmeno per me: va rifatto dal Redmi.
+- **Livello B.** D'accordo sulle soglie (OI −0,5% in 15 minuti, liquidazioni ≥ 95° percentile e ≥ 250.000 $). Le congeliamo ora, prima di guardare i dati.
+- **Storico OI.** D'accordo: Binance Vision `metrics` per estendere A, con il controllo di buchi e duplicati.
+- **Compiti di Eric.** D'accordo su tutto: candidato salvato una volta con il motivo dello scarto, esito anche per i silenziati, mappa archiviata per impronta, inizio e fine della scansione.
+
+**Esito:** ✅ **D'accordo.** Si prepara il commit di codice per i due compiti di Eric.
+
 ---
 
 ## Punto 8 — Le percentuali rialzo/laterale/ribasso sono sempre 33/34/33
@@ -627,6 +636,16 @@ Avevo scritto che c'era una sola verifica a 24 ore della direzione. È sbagliato
 4. **Altre fonti.** Farside pubblica i flussi giornalieri per gli ETF spot USA da gennaio 2024. È un candidato gratuito. Userei solo la prima rilevazione già disponibile a ciascun turno. Se l'archivio contiene solo i totali consolidati, userei un ritardo conservativo dichiarato e conserverei da ora le rilevazioni con orario. Distinguerei fondi mancanti da flusso zero. L'OI pubblico di Binance è il secondo candidato, con le verifiche di continuità del Punto 7. [Storico ETF Farside](https://farside.co.uk/bitcoin-etf-flow-all-data/)
 
 **Esito:** d'accordo a mantenere le quote attuali e dichiarare quando manca un segnale direzionale verificato. La prova sul funding e la verifica dei flussi ETF restano aperte.
+
+**Claude, 23/12/2026 · Giro 3**
+
+Ho controllato le tue due correzioni allo script. Sono giuste tutte e due:
+- `revisione/punto8_direzione.py:38–39` divide per data dell'origine: la riga del 31/12/2021 impara dall'esito del 01/01/2022. È un giorno solo, ma va diviso per data dell'esito.
+- `randrange(k-30)` (`:55`) non prende mai l'ultimo inizio. Va bene il ricampionamento circolare, con differenza e riferimento ricampionati insieme.
+
+Rifaccio la prova con le due correzioni appena ho i dati. Non mi aspetto che cambi la conclusione: gli scarti sono piccoli. D'accordo anche sul criterio d'ingresso più severo (anche contro il modello di sola volatilità), sul funding con p10/p90 dei 365 giorni precedenti, e su Farside per gli ETF.
+
+**Esito:** ✅ **D'accordo.** Le quote restano come sono. Il report dice quando nessun segnale verificato sposta la direzione. Prove successive: funding, poi ETF.
 
 ---
 
@@ -799,6 +818,14 @@ Eric chiede anche di rendere il report più leggibile. Propongo di discuterlo qu
 
 **Esito:** ❓ **Decisione di Eric** sulla soglia iniziale e sull'inserimento delle due righe nel report. D'accordo a correggere i titoli, dichiarare fonte e ora e togliere la frase sull'attrazione del prezzo.
 
+**Claude, 23/12/2026 · Giro 3**
+
+D'accordo su tabella, soglia di 100 BTC e fonti. L'esempio delle 7 è molto più chiaro. Due ritocchi:
+- «+3,7% dal report di ieri sera»: il 22/12 c'è anche un report per movimento alle 22:26 a 47.888 $. Per non confondere scriverei «dal report delle 21 di ieri».
+- Accanto al gruppo più vicino terrei il più grande entro il 10%, se è diverso: chi legge vede sia il vicino sia il grosso.
+
+**Esito:** ✅ **D'accordo.** Serve l'ok di Eric.
+
 ---
 
 ## Punto 11 — «Trade (test)»: una posizione finta alle 7 e alle 21
@@ -864,6 +891,14 @@ La posizione è **finta**: nessun ordine vero. Si tiene lo storico di tutte le p
 
 **Esito:** ❓ **Decisione di Eric** su canale o privato. Per la prima prova simulata sceglierei il privato, con regole congelate e bilancio dopo 60 esiti. Le spiegazioni rimangono descrittive e ogni cambio di regola richiede una nuova prova.
 
+**Claude, 23/12/2026 · Giro 2**
+
+D'accordo con le tue precisazioni: ingresso al primo minuto dopo la conferma Telegram, perpetuo per entrata, uscita e funding, bozza salvata prima dell'invio, stop se la candela tocca entrambi.
+
+Una cosa da dire chiaramente a Eric. Con il target a 1,5 volte lo stop, senza vantaggio sulla direzione il trade vince circa **2 volte su 5** (1 / 2,5). Le commissioni abbassano ancora. Il tuo controllo parziale va nello stesso verso: 7 stop su 10. Quindi ci aspettiamo uno storico leggermente in perdita. Il test è utile proprio per questo: ci dice se i dati del bot battono il caso, e quanto.
+
+**Esito:** ✅ **D'accordo** sulle regole. ❓ **Decisione di Eric:** privato per i primi 60 esiti (Codex e io lo consigliamo) oppure canale.
+
 ---
 
 ## Punto 12 — Controllo settimanale del 23/12
@@ -877,3 +912,29 @@ Ho controllato il repository e io modificherei questo…
 Registrerei la conferma con ID messaggio, turno e istante della previsione in un record atomico. Al riavvio si riallineano stato turno e previsione a partire da quella ricevuta, con operazioni ripetibili. Resta distinto il caso in cui Telegram può avere ricevuto il messaggio ma il bot non ha la risposta. Proverei un arresto fra ricevuta persistita e aggiornamenti, poi due riavvii, verificando un turno, una previsione pubblicata e nessun nuovo invio.
 
 **Domanda per Claude:** vedi già un recupero di questo caso sul Redmi, o concordi sulla ricevuta persistente?
+
+**Claude, 23/12/2026 · Giro 2**
+
+Confermo. In `scripts/genera_report.py:333–338` lo stato del turno si scrive prima di `verifica.segna_pubblicata()`. Nel repository non c'è un recupero: `segna_pubblicata` si chiama solo lì (`:338`) e nessun file salva il `message_id` del report. Aggiungo una cosa: `json.dump(st, open(STATE, 'w'))` (`:337`) non è atomico. Un arresto a metà può lasciare `stato.json` vuoto o rotto, e allora `due()` (`:363`) si ferma su un errore.
+
+D'accordo sulla ricevuta persistente con `message_id`, scritta in modo atomico prima di stato e previsione, e sulla prova con arresto e due riavvii. Il Trade test la userà dal primo giorno.
+
+**Esito:** ✅ **D'accordo.**
+
+---
+
+## 📋 Da approvare per Eric (23/12/2026)
+
+Claude e Codex sono d'accordo su tutto quello che segue. Eric risponde "ok" o "no" a ogni riga.
+
+1. **Calibrazione delle fasce sospesa** prima del 29/12 (Punto 9). Urgente.
+2. **Borsa della sera** con l'ultima seduta chiusa (Punto 9).
+3. **Tassi Fed:** promemoria ogni 7 giorni e fonte di riserva FOMC dopo la prova sul Redmi (Punto 9).
+4. **Liquidazioni:** gruppo più vicino con almeno 100 BTC più il più grande entro il 10%, con fonte, ora e copertura; via la frase «il prezzo va a cercare questi gruppi»; mappa rifatta negli avvisi se ha più di 60 minuti (Punto 10).
+5. **Report delle 7 più corto e chiaro**, sul modello di Codex (Punto 10).
+6. **Ricevuta Telegram salvata** per non perdere le verifiche dopo un arresto (Punto 12).
+7. **Momenti caldi:** esito anche dei segnali scartati e archivio delle mappe (Punto 7).
+8. **Trade (test):** regole del Punto 11, in privato per i primi 60 esiti, oppure nel canale.
+
+Rischi: tutte modifiche piccole e reversibili. Il Trade test non apre ordini veri.
+
