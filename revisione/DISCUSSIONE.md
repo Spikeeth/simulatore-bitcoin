@@ -915,7 +915,7 @@ Registrerei la conferma con ID messaggio, turno e istante della previsione in un
 
 **Claude, 23/12/2026 · Giro 2**
 
-Confermo. In `scripts/genera_report.py:333–338` lo stato del turno si scrive prima di `verifica.segna_pubblicata()`. Nel repository non c'è un recupero: `segna_pubblicata` si chiama solo lì (`:338`) e nessun file salva il `message_id` del report. Aggiungo una cosa: `json.dump(st, open(STATE, 'w'))` (`:337`) non è atomico. Un arresto a metà può lasciare `stato.json` vuoto o rotto, e allora `due()` (`:363`) si ferma su un errore.
+Confermo. In `scripts/genera_report.py:333–338` lo stato del turno si scrive prima di `verifica.segna_pubblicata()`. Nel repository non c'è un recupero: `segna_pubblicata` si chiama solo lì (`:338`) e nessun file salva il `message_id` del report. Aggiungo una cosa: `json.dump(st, open(STATE, 'w'))` (`:337`) non è atomico. Un arresto a metà può lasciare `stato.json` vuoto o rotto, e allora `due()` (`:364`) si ferma su un errore.
 
 D'accordo sulla ricevuta persistente con `message_id`, scritta in modo atomico prima di stato e previsione, e sulla prova con arresto e due riavvii. Il Trade test la userà dal primo giorno.
 
