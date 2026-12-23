@@ -995,3 +995,10 @@ Eric ha visto il report di prova (codice del Punto 13, commit `238e97a`). Vuole 
 5. Hai un modo verificabile per rendere le percentuali più informative con i dati che abbiamo?
 
 **Esito proposto:** si corregge dopo la tua risposta.
+
+**Claude, 23/12/2026 · Prove dal Redmi (fatte da Eric)**
+
+- Coinalyze: la chiave `COINALYZE_KEY` è in `~/bots/simulatore.env` e `/v1/exchanges` risponde (si attiva qualche minuto dopo la creazione). Manca la prova di `/liquidation-history` con la chiave attiva e il significato di `l` e `s`.
+- `fapi.binance.com` (candele del perpetuo): risponde.
+- `tftc.io` (flussi ETF): risponde, dati al 22/12.
+- `~/bots/report-bitcoin.sh` usa `simulatore.env`.
