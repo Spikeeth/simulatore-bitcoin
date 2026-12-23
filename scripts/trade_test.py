@@ -114,11 +114,9 @@ def bilancio(d):
 
 
 def durata(minuti):
-    if minuti < 60:
-        return f'{minuti} minuti'
-    if minuti < 48*60:
-        return f'{minuti//60} ore'
-    return f'{minuti//1440} giorni'
+    n, uno, tanti = ((minuti, 'minuto', 'minuti') if minuti < 60 else
+                     (minuti//60, 'ora', 'ore') if minuti < 48*60 else (minuti//1440, 'giorno', 'giorni'))
+    return f'{n} {uno if n == 1 else tanti}'
 
 
 def esito_testo(t):
@@ -128,7 +126,7 @@ def esito_testo(t):
     return f"{'✅' if e['netto'] > 0 else '❌'} {t['lato'].upper()} del {quando:%d/%m %H:%M}: {motivo}, {usd(e['netto'], True)}. {e['perche']}"
 
 
-def testo(t, d, nuovi):
+def testo(t, d, nuovi, adesso=None):
     """Blocco del report. t è la posizione aperta o quella che si sta per aprire."""
     emoji = '🟢 LONG' if t['lato'] == 'long' else '🔴 SHORT'
     costi = 2*COMMISSIONE*MARGINE*LEVA
@@ -139,10 +137,12 @@ def testo(t, d, nuovi):
     if entrata:
         quando = datetime.fromisoformat(t['inviato']).astimezone(ROMA)
         righe.append(f"Aperta il {quando:%d/%m alle %H:%M}, entrata {usd(entrata)}.")
-        if t.get('ultimo'):
-            segno = 1 if t['lato'] == 'long' else -1
+        fresco = t.get('ultimo') and (not adesso or adesso.timestamp()-t['visto']/1000 <= 3600)
+        if not fresco:
+            righe.append('Prezzo della posizione non aggiornato: verifica rinviata.')
+        else:
             ora = netto(t['lato'], entrata, t['ultimo'], t['lati'][t['lato']]['funding'])['netto']
-            righe.append(f"Adesso {usd(t['ultimo'])}: <b>{usd(ora, True)}</b> al netto dei costi ({pct(segno*(t['ultimo']/entrata-1))} sul prezzo), dopo {durata(t['minuti'])}.")
+            righe.append(f"Adesso {usd(t['ultimo'])}: <b>{usd(ora, True)}</b> al netto dei costi (Bitcoin {pct(t['ultimo']/entrata-1)} dall’entrata), dopo {durata(t['minuti'])}.")
     else:
         righe.append(f"Entrata: primo prezzo dopo {'questo messaggio' if t.get('nuova') else 'l’apertura, in registrazione'} (circa {usd(t['base'])})")
     righe.append(f"Stop loss {circa}{usd(stop)} ({usd(-(MARGINE*LEVA*t['stop']+costi), True)}) · Take profit {circa}{usd(target)} ({usd(MARGINE*LEVA*t['target']-costi, True)})")
@@ -170,6 +170,8 @@ def prepara(r, turno, salva=True):
     if not t:
         if any(x['id'] == chiave for x in d['trades']):
             return ''
+        if v.get('direzione') not in ('rialzo', 'ribasso') and not (r.get('mercato_breve') or {}).get('ieri'):
+            return ''  # manca l'andamento delle 24 ore: meglio non aprire che tirare a sorte
         lato, perche = decidi(r, chiave)
         stop, target = distanze(r, lato)
         nuova = t = dict(id=chiave, versione=VERSIONE, turno=turno, at=v['at'], lato=lato, perche=perche, base=v['prezzo_base'],
@@ -177,7 +179,7 @@ def prepara(r, turno, salva=True):
                          dati=dict(direzione=v.get('direzione'), quote=v.get('quote'), segnali=v.get('segnali'),
                                    etf=(r.get('etf') or {}).get('netto'), funding=v.get('fund'),
                                    eventi=[dict(at=e['at'], why=e['why']) for e in r.get('extra', [])[:5]]))
-    out = testo(dict(t, nuova=bool(nuova)), d, nuovi)
+    out = testo(dict(t, nuova=bool(nuova)), d, nuovi, datetime.fromisoformat(v['at']))
     if salva:
         d['bozza'] = dict(at=v['at'], nuova=nuova, detti=detti + [x['id'] for x in nuovi])
         salva_file(d)
@@ -289,7 +291,7 @@ def aggiorna(get, ora=None):
     """Aggiorna le posizioni ancora da seguire. Un dato mancante rinvia, non inventa."""
     d = carica()
     ora = ora or datetime.now(UTC)
-    cambiato = False
+    cambiato, guasto = False, None
     for i, t in enumerate(d['trades']):
         if t.get('confronti'):
             continue
@@ -298,7 +300,11 @@ def aggiorna(get, ora=None):
             if nuovo:
                 d['trades'][i], cambiato = nuovo, True
         except Exception as errore:
+            guasto = errore
             print('Trade test: verifica rinviata', t['id'], type(errore).__name__)
+    if any(not t.get('confronti') for t in d['trades']):
+        import problemi
+        problemi.esito('Trade test: prezzi', guasto, chi='report Bitcoin')
     if cambiato:
         salva_file(d)
     return cambiato

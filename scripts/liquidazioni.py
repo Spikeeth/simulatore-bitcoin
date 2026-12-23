@@ -37,6 +37,7 @@ def zone(lm, prezzo):
     for nome, col, vicino, grande in (('Long', 2, 'nearLong', 'bigLong'), ('Short', 3, 'nearShort', 'bigShort')):
         superata = (lambda z: z[0] > prezzo) if nome == 'Long' else (lambda z: z[1] < prezzo)
         v, g = (z if z and not superata(z) else None for z in (lm.get(vicino), lm.get(grande)))
+        v, g = v or g, g if v else None
         if not v:
             continue
         riga = f"{'⬇️' if nome == 'Long' else '⬆️'} {nome} liquidabili più vicini: {_zona(v, col, prezzo)}"

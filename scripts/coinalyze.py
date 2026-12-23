@@ -63,14 +63,14 @@ def somma(storia, simboli, inizio, fine):
 
 
 def invertiti(totali, contratti, gate):
-    """Vero se i lati di Gate.io su Coinalyze combaciano chiaramente meglio al contrario."""
+    """Vero se i lati di Gate.io su Coinalyze combaciano chiaramente meglio al contrario. Errore se non si può controllare."""
     c = next((c for c in contratti if c['sede'].lower().startswith('gate') and c['quota'] == 'USDT'), None)
-    if not gate or not c or c['symbol'] not in totali:
-        return False
+    if not gate or not c or c['symbol'] not in totali or not gate['long_liq']+gate['short_liq'] > 0:
+        raise ValueError('lati non controllabili con Gate.io: cifre non pubblicate')
     l, s = totali[c['symbol']]
     a, b = gate['long_liq'], gate['short_liq']
     dritto, rovescio = abs(l-a)+abs(s-b), abs(l-b)+abs(s-a)
-    return a+b > 0 and rovescio < .5*dritto
+    return rovescio < .5*dritto
 
 
 def leggi(gate=None, ora=None, chiedi=get):

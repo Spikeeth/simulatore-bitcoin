@@ -91,6 +91,23 @@ def test_trade():
         assert 'esito' not in x and 'visto' not in x
 
 
+def test_correzioni():
+    assert t.durata(1) == '1 minuto' and t.durata(60) == '1 ora' and t.durata(3000) == '2 giorni'
+    with tempfile.TemporaryDirectory() as d:
+        t.FILE = d+'/trade.json'
+        r = report('laterale')
+        r.pop('mercato_breve', None)
+        assert t.prepara(r, 'mattina') == ''  # dati mancanti: non si tira a sorte
+        posizione(d, 'ribasso')
+        t.aggiorna(serie(lambda i: (100000, 100100, 98000, 98000)), INVIO+timedelta(hours=2))
+        x = t.carica()['trades'][0]
+        ora = datetime.fromtimestamp(x['visto']/1000, UTC)
+        assert 'Bitcoin −2,0%' in t.testo(x, t.carica(), [], ora)
+        assert 'non aggiornato' in t.testo(x, t.carica(), [], ora+timedelta(days=1))
+    m = dict(levels=[1], at='2026-12-23T12:00:00Z', coverage=.27, nearLong=[99500, 100500, 80, 0], bigLong=[94000, 95000, 2000, 0])
+    assert '2.000 BTC' in liquidazioni.zone(m, 99400)
+
+
 def test_coinalyze():
     import coinalyze
     sedi = [{'code': 'A', 'name': 'Binance'}, {'code': 'Y', 'name': 'Gate.io'}, {'code': 'Z', 'name': 'Ignota'}]
