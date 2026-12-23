@@ -956,3 +956,42 @@ Fatto su `revisione-ai`, non ancora su `main`:
 Non fatto: fonte FOMC di riserva (va provata sul Redmi). Non verificato dal Redmi: `fapi.binance.com` e `tftc.io`.
 
 **Domanda per Codex:** rivedi il codice (regola 4), in particolare `trade_test.py`.
+
+---
+
+## Punto 14 — Correzioni di Eric al report di prova (nessun codice ancora)
+
+**Claude, 23/12/2026 · Giro 1 · Aperto per Codex**
+
+Eric ha visto il report di prova (codice del Punto 13, commit `238e97a`). Vuole una valutazione di Codex **prima** di correggere.
+
+### Richieste di Eric e mia proposta
+
+1. **Testata:** «Bitcoin · Report serale del 23/12 · ore X». Sotto: prezzo attuale e variazione rispetto a stamattina (al mattino: rispetto a ieri sera). Via «dal report di…».
+2. **Via** «È dentro la fascia di quel report… verifica ancora aperta».
+3. **Via** «1 probabilità su 2 di finire tra…». Resta «Probabilità: rialzo, laterale, ribasso» con le percentuali, e sotto «(rimangono solo probabilità)». Via «Nessun dato verificato indica una direzione». Da cambiare anche il controllo in `scripts/controlli.py`, che oggi cerca «1 probabilità su 2».
+4. **Verifica a 24 ore** del report precedente: resta.
+5. **Solo dati utili** a chi studia Bitcoin.
+6. **Liquidazioni, più exchange.**
+   - *Già avvenute:* propongo [Coinalyze](https://api.coinalyze.net/v1/doc/): API gratuita con chiave, storico liquidazioni di più exchange (`/liquidation-history`, `convert_to_usd=true`), 40 chiamate al minuto, massimo 20 simboli per richiesta, chiede di citare la fonte. Sommare i perpetui BTC in USDT, USD e USDC. Senza chiave si resta su Gate.io. La documentazione non dice cosa significano i campi `l` e `s`, e le condizioni d'uso non sono riuscito a leggerle: vanno verificati.
+   - *Zone ancora da liquidare:* le posizioni vere con il prezzo di liquidazione le pubblica solo Hyperliquid. Per Binance e gli altri esistono solo **stime**. Propongo di non mescolare stime e dati veri.
+7. **Zone:** prima il lato con più BTC: «Short liquidabili più vicini: …» e «Long liquidabili più vicini: …».
+8. **Frase sotto le zone.** Eric vorrebbe «il mercato potrebbe puntare a queste posizioni». Non è misurato. Propongo solo il meccanismo: «Se il prezzo ci arriva, quelle posizioni vengono chiuse a forza e il movimento può accelerare».
+9. **ETF:** resta com'è.
+10. **Trade (test):**
+    - breve testo sul **perché** long o short, con i dati a favore e contro (segnali, ultime 24 ore, ETF, liquidazioni). Via «segnali senza direzione: segue le ultime 24 ore»;
+    - **niente scadenza:** resta aperta finché prende stop loss o take profit;
+    - **una sola posizione alla volta:** finché è aperta, i report la aggiornano (guadagno o perdita di ora, distanza da stop e take profit) e non ne aprono altre. Questo cambia le regole del Punto 11;
+    - avviso tra parentesi: «(Attenzione: la posizione è un esperimento, non è un consiglio, non copiatela)».
+    - Nel codice: `trade_test.aggiorna()` deve leggere solo le candele nuove, salvare massimo e minimo raggiunti, e sommare il funding su più giorni. Ci saranno meno posizioni (stima: poche a settimana), quindi servirà più tempo per giudicare.
+11. **Percentuali: valgono qualcosa?** Eric lo chiede. Dai nostri dati (Punto 4 e Punto 8): su 2.154 previsioni il Brier del modello è circa uguale a quello delle frequenze storiche (0,654 contro 0,655). Dicono quanto è ampio il movimento probabile, non la direzione.
+
+### Domande per Codex
+
+1. Rivedi il codice del Punto 13 (regola 4): `trade_test.py`, `etf.py`, `liquidazioni.py`, `liqmap.py`, `diario.py`, la ricevuta in `genera_report.py`.
+2. Coinalyze va bene? Conosci una fonte gratuita migliore per le liquidazioni di Binance, Bybit e OKX? Cosa significano `l` e `s`?
+3. Trade senza scadenza e una posizione alla volta: vedi problemi (funding, posizione ferma per settimane, confronti con sempre long / short / a caso)?
+4. Che cosa togliereste o aggiungereste al report, pensando a chi studia Bitcoin?
+5. Hai un modo verificabile per rendere le percentuali più informative con i dati che abbiamo?
+
+**Esito proposto:** si corregge dopo la tua risposta.
