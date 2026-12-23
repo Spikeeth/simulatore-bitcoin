@@ -67,6 +67,10 @@ def load():
     if os.path.exists(FILE): return json.load(open(FILE))
     return {'k90': dict(K90_0), 'k50': dict(K50_0), 'items': [], 'checks': []}
 
+# Ritocchi automatici sospesi il 23/12/2026 (Punto 9): con controlli sovrapposti una fascia giusta si spostava da sola.
+# La copertura si continua a misurare. Per riattivarli serve la procedura a lotti separati.
+RITOCCHI = False
+
 def calibrate(data):
     """Ritocca le due fasce di ogni orizzonte al massimo una volta al giorno, guardando gli ultimi 60 controlli."""
     k90 = data.setdefault('k90', dict(K90_0)); k50 = data.setdefault('k50', dict(K50_0)); out = {}
@@ -74,6 +78,7 @@ def calibrate(data):
         rec = [c for c in data['checks'] if c['h'] == h][-60:]
         if len(rec) < 30: continue
         c90 = sum(c['in90'] for c in rec)/len(rec); c50 = sum(c['in50'] for c in rec)/len(rec); out[h] = {'n': len(rec), 'cov90': round(c90, 3), 'cov50': round(c50, 3)}
+        if not RITOCCHI: continue
         if data.setdefault("ultimo_controllo", {}).get(str(h)) != rec[-1]["fine"] and data.get("calibrated") != date.today().isoformat():
             data["ultimo_controllo"][str(h)] = rec[-1]["fine"]
             h_ = str(h)
@@ -182,4 +187,4 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'analisi': corrente.get('analisi'), 'prezzo_base': corrente['p0'], 'punteggi': strategia.punteggi(data), 'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'vecchie': corrente['vecchie'], 'at': corrente['at']}
+    return {'analisi': corrente.get('analisi'), 'prezzo_base': corrente['p0'], 'punteggi': strategia.punteggi(data), 'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'fund': fund, 'vecchie': corrente['vecchie'], 'at': corrente['at']}

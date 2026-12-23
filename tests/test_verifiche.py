@@ -43,7 +43,7 @@ def test_scadenze():
         r['verifica']['ultime'] = {str(c['h']):c for c in d['checks']}
         for sera in (True, False):
             testo = diario.report_mattino(r,get,salva=False,sera=sera)
-            assert '24 ore' in testo and 'Punteggio' not in testo and len(testo)<3800
+            assert 'Fino al' in testo and '1 probabilità su 2' in testo and 'Punteggio' not in testo and len(testo)<3800
         assert sum(r['verifica']['quote']) == 100
         assert diario.percentuali([99,101,102,98], 100) == [25,50,25]
         assert 'ETF americani' in arbitro.scadute(r,datetime(2026,12,13,tzinfo=UTC))

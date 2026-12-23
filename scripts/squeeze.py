@@ -1,5 +1,6 @@
 """Esperimento privato BTC. Il canale pubblico non è mai una destinazione."""
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -206,6 +207,36 @@ def follow(s, now, admin, persist):
         persist()
 
 
+def archivia(m):
+    """Conserva la mappa usata, una copia per contenuto: serve a provare la regola più avanti."""
+    testo = json.dumps(m, sort_keys=True)
+    impronta = hashlib.sha256(testo.encode()).hexdigest()[:16]
+    cartella = ROOT/'mappe'
+    cartella.mkdir(exist_ok=True)
+    path = cartella/f'{impronta}.json'
+    if not path.exists():
+        save(path, m)
+    return impronta
+
+
+def segui_silenziati(state, now, persist):
+    """Esito anche dei candidati non inviati, contato dal minuto del candidato. Nessun messaggio."""
+    for s in [*state.get('silenziati', []), *state['signals']]:
+        if 'trigger' not in s:
+            continue
+        fatti = s.setdefault('da_candidato', {})
+        for n in (60, 240):
+            if str(n) in fatti or now < s['at']+n*60:
+                continue
+            try:
+                fatti[str(n)] = evaluate(s, read(s['at'], n))
+            except Exception:
+                if now < s['at']+(n+15)*60:
+                    continue
+                fatti[str(n)] = {'status': 'non verificabile'}
+            persist()
+
+
 def tick(admin):
     path = ROOT/'registro.json'
     state = json.loads(path.read_text()) if path.exists() else {'signals':[]}
@@ -215,6 +246,7 @@ def tick(admin):
     for s in state['signals']:
         if s.get('sent') and ('240' not in s['checks'] or not s.get('reply')):
             follow(s,now,admin,persist)
+    segui_silenziati(state,now,persist)
     end = int(time.time())//60*60
     if state.get('last',0)>=end:
         return
@@ -230,15 +262,22 @@ def tick(admin):
     if not s:
         persist()
         return
+    s['mappa'] = archivia(m)
     recent = [x for x in state['signals'] if now-x['at']<WEEK]
-    blocked = len(recent)>=2 or any(now-x['at']<4*3600 or
-              (s['side']==x['side'] and s['map_at']==x['map_at']) for x in recent)
+    motivi = [nome for nome, vero in (
+        ('tetto settimanale', len(recent)>=2),
+        ('pausa di 4 ore', any(now-x['at']<4*3600 for x in recent)),
+        ('stessa mappa e lato', any(s['side']==x.get('side') and s['map_at']==x.get('map_at') for x in recent))) if vero]
+    blocked = bool(motivi)
     if not blocked:
         live = float(get('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT',tries=1)['price'])
-        blocked = time.time()-end>40 or not min(s['trigger'],s['stop'])<live<max(s['trigger'],s['stop'])
+        if time.time()-end>40:
+            motivi.append('in ritardo')
+        if not min(s['trigger'],s['stop'])<live<max(s['trigger'],s['stop']):
+            motivi.append('prezzo già fuori intervallo')
+        blocked = bool(motivi)
     if blocked:
-        with (ROOT/'silenziosi.jsonl').open('a') as log:
-            print(json.dumps(s),file=log)
+        state.setdefault('silenziati', []).append(dict(s, motivi=motivi))
         persist()
         return
     s.update(admin=admin,checks={},delivery='tentata')

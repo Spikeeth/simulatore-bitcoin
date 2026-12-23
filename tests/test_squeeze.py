@@ -82,6 +82,17 @@ class Esperimento(unittest.TestCase):
             s.follow(a,self.end+3700,123,lambda:None)
         self.assertEqual(a["checks"]["60"]["status"],"minuto parziale")
 
+    def test_silenziati(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(s,'ROOT',Path(d)):
+            a=s.archivia(self.m)
+            self.assertEqual(a,s.archivia(self.m))
+            self.assertEqual(len(list((Path(d)/'mappe').iterdir())),1)
+        stato={'silenziati':[dict(self.v)],'signals':[{'at':self.end}]}
+        with patch.object(s,'read',side_effect=lambda start,n:[self.k[35]]*n), patch.object(s,'send') as send:
+            s.segui_silenziati(stato,self.v['at']+14400,lambda:None)
+            send.assert_not_called()
+        self.assertEqual(set(stato['silenziati'][0]['da_candidato']),{'60','240'})
+
     def test_limite(self):
         with tempfile.TemporaryDirectory() as d, patch.object(s,'ROOT',Path(d)), patch.object(s,'REPORT',Path(d)/'r'), \
              patch.object(s.time,'time',return_value=self.end+4), patch.object(s,'read',return_value=self.k[:35]), \

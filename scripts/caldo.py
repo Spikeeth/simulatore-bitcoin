@@ -89,13 +89,26 @@ def livelli(P):
     """Livelli vicini dall'ultimo report: gruppi di liquidazioni e fascia a 2 giorni."""
     try: r = json.load(open(REPORT, encoding='utf-8'))
     except Exception: return ''
-    m, b = r.get('liqmap') or {}, ((r.get('verifica') or {}).get('band') or [None]*3)[2]
-    x = []
-    mid = lambda l: round(sum(l[:2])/2/100)*100
-    if m.get('bigLong') and mid(m['bigLong']) < P: x.append(f"long da liquidare a {usd(mid(m['bigLong']))}")
-    if m.get('bigShort') and mid(m['bigShort']) > P: x.append(f"short da liquidare a {usd(mid(m['bigShort']))}")
-    if b: x.append(f"fascia a 2 giorni {usd(round(b[1]/100)*100)} – {usd(round(b[3]/100)*100)}")
-    return ('\nLivelli vicini: ' + ' · '.join(x)) if x else ''
+    m, b = mappa_recente(r.get('liqmap') or {}, P), ((r.get('verifica') or {}).get('band') or [None]*3)[2]
+    import liquidazioni
+    out = liquidazioni.zone(m, P)
+    if b: out += f"\n📐 Fascia a 2 giorni: {usd(round(b[1]/100)*100)} – {usd(round(b[3]/100)*100)}"
+    return ('\n\n' + out.lstrip('\n')) if out else ''
+
+def mappa_recente(m, P, ora=None):
+    """La mappa del report vale 60 minuti. Dopo, si rifà (lettura breve); se non riesce non si mostra."""
+    ora = ora or datetime.now(UTC)
+    try:
+        if ora-datetime.fromisoformat(m['at'].replace('Z', '+00:00')) <= timedelta(minutes=60): return m
+    except Exception: pass
+    try:
+        import liqmap
+        meta, cx = get('https://api.hyperliquid.xyz/info', {'type': 'metaAndAssetCtxs'})
+        i = [a['name'] for a in meta['universe']].index('BTC')
+        return liqmap.build(get, P, float(cx[i]['openInterest']), budget_s=90)
+    except Exception as e:
+        print('Mappa liquidazioni non rifatta', type(e).__name__)
+        return {}
 
 def main(prova=False):
     st = carica(); now = datetime.now(UTC); oggi = now.astimezone(ROME).date().isoformat()

@@ -50,20 +50,20 @@ def test_v2():
     r['verifica']=v
     for sera in (False,True):
         testo=diario.report_mattino(r,sera=sera)
-        assert 'Previsione a 24 ore' in testo
+        assert '1 probabilità su 2 di finire tra' in testo
         assert 'Manca un report' not in testo and 'Non sono consigli finanziari' in testo
         assert ('domani alle 07:00' if sera else 'oggi alle 21:00') in testo
-        assert '102 $' in testo and 'favorito' not in testo and '24 ore' in testo
+        assert '102 $' in testo and 'favorito' not in testo and 'Fino al' in testo
         assert '1 probabilità su 2' in testo and 'mista' not in testo
     import controlli
     giusto = dict(price=47600, verifica=dict(prezzo_base=47650, at=ora.isoformat(), quote=[30,40,30],
         band=[None,[45500,47000,47650,48300,49900]],
         analisi=dict(fase=dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490}))))
-    assert all(label in testo for label in ('🟢','🟡','🔴','Fascia centrale'))
+    assert all(label in testo for label in ('🟢','🟡','🔴','1 probabilità su 2'))
     prima=dict(at=(ora-timedelta(hours=14)).isoformat(),p0=105,fascia=[80,103,105,107,130])
     confronto=diario.report_mattino(dict(r,verifica=dict(v,precedente=prima)))
     assert 'sotto la fascia' in confronto and 'ancora aperta' in confronto
-    testo = 'Bitcoin a 47.650 $ Rialzo · 30% Laterale · 40% Ribasso · 30% Fascia centrale'
+    testo = 'Bitcoin a 47.650 $ Rialzo · 30% Laterale · 40% Ribasso · 30% 1 probabilità su 2'
     assert controlli.problemi(giusto,'Solo medie mobili','sera',ora)
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(minutes=5)) == []
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(hours=2))  # previsione vecchia

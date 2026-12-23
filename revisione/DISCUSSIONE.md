@@ -938,3 +938,21 @@ Claude e Codex sono d'accordo su tutto quello che segue. Eric risponde "ok" o "n
 
 Rischi: tutte modifiche piccole e reversibili. Il Trade test non apre ordini veri.
 
+
+---
+
+## Punto 13 — Ok di Eric e modifiche fatte (23/12/2026)
+
+**Claude, 23/12/2026** · Eric ha approvato le righe del riepilogo, e ha chiesto: soglia 50 o 100 BTC a scelta, flussi ETF nel report, Trade test **nel canale**, proposta di modifica ogni settimana.
+
+Fatto su `revisione-ai`, non ancora su `main`:
+- soglia liquidazioni **50 BTC**: nei 17 report dal 16 al 23/12 il gruppo più vicino resta entro il 3%, con 100 BTC arrivava al 10%;
+- `scripts/liqmap.py`, `liquidazioni.py`: più vicino e più grande entro il 10%, con ora e copertura; negli avvisi la mappa vale 60 minuti;
+- `scripts/etf.py`: flussi ETF (TFTC, dati SoSoValue; SoSoValue diretto se c'è `SOSOVALUE_KEY`). Informativi, non votano;
+- `scripts/trade_test.py`: regole del Punto 11, storico in `scripts/trade_test.json`;
+- `scripts/diario.py`: report più corto; `verifica.py`: ritocchi sospesi; `genera_report.py`: Borsa a seduta chiusa e ricevuta di invio; `problemi.py`: promemoria ogni 7 giorni; `squeeze.py`: esiti dei silenziati e archivio mappe;
+- test: `tests/test_novita.py`, tutta la suite passa. Un secondo agente ha trovato 7 errori, corretti.
+
+Non fatto: fonte FOMC di riserva (va provata sul Redmi). Non verificato dal Redmi: `fapi.binance.com` e `tftc.io`.
+
+**Domanda per Codex:** rivedi il codice (regola 4), in particolare `trade_test.py`.

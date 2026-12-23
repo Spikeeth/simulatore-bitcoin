@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPORT = os.path.join(HERE, '..', 'report.json')
 EVENTS = os.path.join(HERE, 'events.json')
 STATE = os.path.join(HERE, 'stato.json')
+RICEVUTA = os.path.join(HERE, 'ricevuta.json')
 HISTORY = os.path.join(HERE, '..', 'history.json')
 MESI = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split()
 # Esiti storici per livello (Coin Metrics, ribassi dal 2012): rendimento a 6 mesi e calo massimo prima di risalire.
@@ -122,7 +123,12 @@ def fred(series, start):
 def yahoo(sym):
     d = get(f'https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1mo&interval=1d')['chart']['result'][0]
     ts, cl = d['timestamp'], d['indicators']['quote'][0]['close']; pts = [(datetime.fromtimestamp(t, UTC).date().isoformat(), c) for t, c in zip(ts, cl) if c]
-    return pts
+    return chiuse(pts, datetime.now(UTC))
+
+def chiuse(pts, ora):
+    """Toglie la seduta di oggi finché a New York non sono le 16: non è ancora «l'ultima seduta»."""
+    ny = ora.astimezone(ZoneInfo('America/New_York'))
+    return [p for p in pts if p[0] < ny.date().isoformat() or (p[0] == ny.date().isoformat() and ny.hour >= 16)]
 
 def borsa():
     try: return _borsa(fred)
@@ -191,6 +197,11 @@ def build(force=False, turno=None):
                      ('Borsa americana', borsa), ('Umore e liquidità', sentimento), ('Economia', lambda: economia(events))]:
         try: got[name] = fn()
         except Exception as e: errors.append(f'{name}: {e}')
+    try:
+        import etf
+        r['etf'] = etf.leggi(get)
+        got['ETF americani'] = etf.riga(r['etf'])
+    except Exception as e: r.pop('etf', None); errors.append(f'ETF americani: {e}')
     for key, fn in (('funding', funding_history), ('eurusd', eurusd)):
         try: r[key] = fn()
         except Exception as e: errors.append(f'{key}: {e}')
@@ -199,7 +210,7 @@ def build(force=False, turno=None):
         sys.exit('Prezzo non disponibile, report non aggiornato: ' + '; '.join(errors))
     b = got['Bitcoin']; r.update(price=b['price'], series=b['series'], drops=b['drops'], worstDay=b['worstDay'], updated=now.strftime('%Y-%m-%dT%H:%M:00Z'))
     stamp = {'Bitcoin': r['updated'], 'Leva nel mercato': r['updated'], 'On-chain': got.get('On-chain', {}).get('at'),
-             'Borsa americana': got.get('Borsa americana', {}).get('at'), 'Economia': now.date().isoformat(), 'Umore e liquidità': now.date().isoformat()}
+             'Borsa americana': got.get('Borsa americana', {}).get('at'), 'ETF americani': got.get('ETF americani', {}).get('at'), 'Economia': now.date().isoformat(), 'Umore e liquidità': now.date().isoformat()}
     for name, g in got.items(): groups[name] = {'name': name, 'rows': g['rows'], 'at': stamp[name], 'fast': name in ('Bitcoin', 'Leva nel mercato')}
     # sezioni senza fonte automatica (per esempio gli ETF): restano con la loro data finché hanno meno di 7 giorni
     keep = lambda g: g['name'] in got or (now.date()-date.fromisoformat(g['at'][:10])).days <= 7
@@ -236,7 +247,7 @@ def build(force=False, turno=None):
     r['pro'], r['con'] = pro or ['Nessun segnale chiaro a favore oggi.'], con or ['Nessun segnale chiaro contro oggi.']
     r['unknown'] = ['Il prezzo realizzato non identifica un minimo di mercato.', 'Nei nostri test nessuna regola d’ingresso è risultata affidabile.', 'Il report è scritto da regole fisse sui numeri, non da una persona.']
     r['levels'] = [{'price': round(M*k/50)*50, 'ratio': k, 'why': w, 'after': a, 'low': l} for k, w, a, l in LEVELS]
-    r['sources'] = 'Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Storico dei ribassi calcolato su Coin Metrics.'
+    r['sources'] = 'Prezzi Binance. Massimo storico e media del mercato Coin Metrics. Leva e funding Hyperliquid. Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed). Paura e avidità alternative.me. Stablecoin DefiLlama. Flussi ETF TFTC (dati SoSoValue). Liquidazioni già avvenute Gate.io, zone Hyperliquid. Storico dei ribassi calcolato su Coin Metrics.'
     r['extra'] = [{'at': e['update_at'], 'why': e['why']} for e in events if e['update_at'] > now.isoformat()]
     try:
         r.pop("verifica", None)
@@ -247,6 +258,7 @@ def build(force=False, turno=None):
         hist = json.load(open(HISTORY))['p']; lv = got.get('Leva nel mercato', {})
         try: gt = verifica.gate(get)
         except Exception as e: gt = None; errors.append(f'Gate.io: {e}')
+        r['gate'] = gt
         try:
             import liqmap
             r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
@@ -268,26 +280,52 @@ def build(force=False, turno=None):
     if yb or bl:  # la riga delle fonti dice da dove vengono davvero i numeri di oggi
         r['sources'] = r['sources'].replace('Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed).', 'FRED (St. Louis Fed) non rispondeva: ' + ('Borsa e titoli di Stato da Yahoo Finance' if yb else 'Borsa FRED') + ', ' + ('inflazione dal BLS e tassi Fed del report precedente' if bl else 'tassi e inflazione FRED') + ', dollaro FRED se letto.')
     import problemi  # ogni sezione: letta bene o no, e il proprietario lo sa (messaggio privato dopo 2 fallimenti di fila)
-    for f in ('Bitcoin', 'On-chain', 'Leva nel mercato', 'Borsa americana', 'Umore e liquidità', 'Economia', 'funding', 'eurusd', 'Gate.io', 'mappa liquidazioni', 'verifica'):
+    for f in ('Bitcoin', 'On-chain', 'Leva nel mercato', 'Borsa americana', 'Umore e liquidità', 'Economia', 'ETF americani', 'funding', 'eurusd', 'Gate.io', 'mappa liquidazioni', 'verifica'):
         problemi.esito('report: ' + f, next((x for x in errors if x.startswith(f + ':')), None), chi='report Bitcoin')
     for k in ('Binance 24 ore', 'FRED non risponde', 'Stablecoin (DefiLlama)', 'Forza del dollaro (FRED)', 'Deribit DVOL'):
         problemi.esito('report: ' + k, next((a for a in AVVISI if a.startswith(k)), None), chi='report Bitcoin')
     r['auto'] = True; r['dailyAt'] = '07:00'; r['errors'] = errors
     json.dump(r, open(REPORT, 'w'), ensure_ascii=False, indent=1)
-    state['last'] = r['updated']; json.dump(state, open(STATE, 'w'), indent=1)
+    state['last'] = r['updated']; scrivi(STATE, state)
     print('Report aggiornato', r['updated'], 'prezzo', P, 'media', M, 'errori:', errors or 'nessuno')
 
 PAGE = 'https://spikeeth.github.io/simulatore-bitcoin/'
 # Pulsanti di voto sotto ogni messaggio: i numeri li aggiorna scripts/feedback.py, che gira sul server di casa.
 PULSANTI = {'inline_keyboard': [[{'text': '👍 Utile', 'callback_data': 'fb:u'}, {'text': '👎 Non utile', 'callback_data': 'fb:n'}]]}
 def telegram(text):
-    """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Senza le due chiavi non fa nulla."""
+    """Avvisi nel canale pubblico: uguali per tutti, nessun dato personale. Restituisce il numero del messaggio, o False."""
     token, chat = os.environ.get('TELEGRAM_CANALE_TOKEN'), os.environ.get('TELEGRAM_CANALE')
     if not token or not chat: print('Canale Telegram non configurato: nessun avviso inviato.'); return False
     try:
         risposta = get(f'https://api.telegram.org/bot{token}/sendMessage', {'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': True, 'reply_markup': PULSANTI}, tries=1)
-        return risposta.get('ok') is True
+        if risposta.get('ok') is not True: return False
+        return (risposta.get('result') or {}).get('message_id') or True
     except Exception as e: print('Avviso non inviato:', type(e).__name__); return False
+
+def scrivi(path, data):
+    """Scrittura atomica: un arresto a metà non lascia file rotti."""
+    with open(path + '.tmp', 'w') as f:
+        json.dump(data, f, indent=1)
+    os.replace(path + '.tmp', path)
+
+def applica_ricevuta():
+    """Riporta nello stato, nelle verifiche e nel Trade test un invio confermato. Si può ripetere senza danni."""
+    if not os.path.exists(RICEVUTA): return
+    with open(RICEVUTA) as f: x = json.load(f)
+    st = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    st[x['turno']] = max(st.get(x['turno'], ''), x['giorno'])
+    viste = st.get('medie_scritte', [])
+    st['medie_scritte'] = (viste + [k for k in x['chiavi'] if k not in viste])[-300:]
+    scrivi(STATE, st)
+    import verifica
+    verifica.segna_pubblicata(x['at'], x['eventi'])
+    try:
+        import trade_test
+        trade_test.conferma(x['at'], x['inviato'], x['messaggio'])
+    except Exception as e:  # il Trade test non deve mai fermare i report
+        import problemi
+        problemi._invia(f'Trade test non registrato ({type(e).__name__}: {e}). Il report è partito.')
+    os.remove(RICEVUTA)
 
 def controllato(r, testo, turno=None):
     """Regola di Eric: nessun messaggio esce senza controllo. Se qualcosa non torna non si invia e si riprova al giro dopo."""
@@ -326,16 +364,26 @@ def avvisi(r, old_price, why):
             r['mercato_breve'] = diario.mercato(get, r['verifica'], why == 'sera')
         except Exception as errore:
             avvisi_privati.append(f'Candele Binance non verificabili ({type(errore).__name__}). Variazioni e sintesi omesse.')
-        testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd))
+        import trade_test
+        blocco = ''
+        try:
+            blocco = trade_test.prepara(r, why, salva='--prova' not in sys.argv)
+        except Exception as errore:
+            avvisi_privati.append(f'Trade test non preparato ({type(errore).__name__}: {errore}).')
+        testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd), trade=blocco)
         if not controllato(r, testo, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
-        if not telegram(testo):
+        inviato = telegram(testo)
+        if not inviato:
             return  # invio fallito: si riprova al prossimo giro
         if '--prova' not in sys.argv:
-            st[why] = datetime.now(ROME).date().isoformat()
-            st['medie_scritte'] = (st.get('medie_scritte', []) + [medie.chiave(e) for e in r['medie_eventi']])[-300:]
-            json.dump(st, open(STATE, 'w'), indent=1)
-            import verifica; verifica.segna_pubblicata(r['verifica']['at'], r['medie_eventi'])
+            scrivi(RICEVUTA, dict(turno=why, giorno=datetime.now(ROME).date().isoformat(), at=r['verifica']['at'],
+                                  eventi=r['medie_eventi'], chiavi=[medie.chiave(e) for e in r['medie_eventi']],
+                                  messaggio=None if inviato is True else inviato, inviato=datetime.now(UTC).isoformat()))
+            try:
+                applica_ricevuta()
+            except Exception as errore:
+                avvisi_privati.append(f'Ricevuta non applicata ({type(errore).__name__}): si riprova al prossimo giro.')
             if avvisi_privati:
                 problemi._invia(f"Report {why} · " + " ".join(avvisi_privati))
     elif not crossed:
@@ -352,8 +400,9 @@ def extra(r):
         out += f"\n🟢⬆️ <b>Rialzo</b>, 1 caso su 4: sopra {r100(b[3])}, fino a circa {r100(b[4])} nei casi più forti."
         out += f"\n🟡↔️ <b>Laterale</b>, 1 caso su 2: fra {r100(b[1])} e {r100(b[3])}, centro {r100(b[2])}."
         out += f"\n🔴⬇️ <b>Ribasso</b>, 1 caso su 4: sotto {r100(b[1])}, fino a circa {r100(b[0])} nei casi più forti."
-        P = r['price']; d = lambda l: it(100*abs((l[0]+l[1])/2/P-1), 1) + '%'
-        if bl or bs: out += '\n\n<b>Liquidazioni più vicine</b> (posizioni vere su Hyperliquid):' + (f"\n🧲 short fra {usd(bs[0])} e {usd(bs[1])}, {it(bs[3])} BTC, {d(bs)} sopra" if bs else '') + (f"\n🧲 long fra {usd(bl[0])} e {usd(bl[1])}, {it(bl[2])} BTC, {d(bl)} sotto" if bl else '') + '\nIl prezzo spesso va a cercare questi gruppi; non è detto che ci arrivi.'
+    import liquidazioni
+    for blocco in (liquidazioni.zone(m, r['price']), liquidazioni.fatte(r.get('gate'))):
+        if blocco: out += '\n\n' + blocco
     return out
 
 def due():
@@ -394,6 +443,17 @@ if __name__ == '__main__':
             anteprima.una_volta(get)
         except Exception as errore:
             print('Anteprima privata non confermata', type(errore).__name__)
+    if '--prova' not in sys.argv:
+        try:
+            applica_ricevuta()  # prima di tutto: recupera un invio confermato rimasto a metà
+        except Exception as errore:
+            import problemi
+            problemi.esito('ricevuta di invio', errore, chi='report Bitcoin')
+        try:
+            import trade_test
+            trade_test.aggiorna(get)
+        except Exception as errore:
+            print('Trade test non aggiornato', type(errore).__name__, errore)
     why = 'mattina' if '--mattina' in sys.argv else 'sera' if '--sera' in sys.argv else 'manuale' if '--forza' in sys.argv else due()
     if not why: print('Niente da aggiornare.'); sys.exit(0)
     print('Aggiorno:', why); before = json.load(open(REPORT))['price']; build(turno=why); avvisi(json.load(open(REPORT)), before, why)

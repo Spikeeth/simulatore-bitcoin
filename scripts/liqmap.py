@@ -19,6 +19,8 @@ def pick(rows, n=900):
         if a not in seen: seen.add(a); out.append(a)
     return out
 
+SOGLIA_BTC = 50  # sotto questa quantità un gruppo non si segnala (decisione del 23/12: 50 BTC)
+
 def build(get, price, oi_total, step_pct=1.0, span_pct=30, budget_s=330):
     rows = get(LB)['leaderboardRows']; users = pick(rows)
     pos, t0, asked, lock = [], time.time(), [0], threading.Lock()
@@ -43,11 +45,16 @@ def build(get, price, oi_total, step_pct=1.0, span_pct=30, budget_s=330):
         bins.setdefault(b, {'long': 0.0, 'short': 0.0})[k] += abs(sz)
     levels = [[round(price+b*step-step/2), round(price+b*step+step/2), round(v['long'], 2), round(v['short'], 2)] for b, v in sorted(bins.items())]
     def biggest(side, below):
-        c = [l for l in levels if (l[1] <= price if below else l[0] >= price) and abs((l[0]+l[1])/2/price-1) <= .15 and l[2 if side == 'long' else 3] > 0]
+        c = [l for l in levels if (l[1] <= price if below else l[0] >= price) and abs((l[0]+l[1])/2/price-1) <= .10 and l[2 if side == 'long' else 3] > 0]
         return max(c, key=lambda l: l[2 if side == 'long' else 3]) if c else None
+    def nearest(side, below):
+        col = 2 if side == 'long' else 3
+        c = [l for l in levels if (l[0] < price if below else l[1] > price) and l[col] >= SOGLIA_BTC]
+        return (max if below else min)(c, key=lambda l: l[0]) if c else None
     tot_long = sum(l[2] for l in levels if l[1] <= price); tot_short = sum(l[3] for l in levels if l[0] >= price)
     return {'at': time.strftime('%Y-%m-%dT%H:%M:00Z', time.gmtime()), 'price': price, 'accounts': asked, 'positions': len(pos),
             'seen_btc': round(seen, 1), 'oi_btc': round(oi_total, 1) if oi_total else None,
             'coverage': round(seen/oi_total/2, 3) if oi_total else None,  # le posizioni aperte contano un lato solo: long = short
             'levels': levels, 'longBelow': round(tot_long, 1), 'shortAbove': round(tot_short, 1),
-            'bigLong': biggest('long', True), 'bigShort': biggest('short', False)}
+            'bigLong': biggest('long', True), 'bigShort': biggest('short', False),
+            'nearLong': nearest('long', True), 'nearShort': nearest('short', False)}

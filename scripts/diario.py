@@ -50,24 +50,10 @@ def variazione(p, base):
 
 
 def sintesi(m, p):
-    ora = p/m['un_ora']-1
-    turno = p/m['riferimento']-1
-    if abs(ora) < .001:
-        frase = "Nell’ultima ora la variazione netta è stata minima"
-    elif turno < 0 < ora:
-        frase = "Nell’ultima ora Bitcoin ha recuperato parte del calo"
-    elif turno > 0 > ora:
-        frase = "Nell’ultima ora Bitcoin ha perso parte del guadagno"
-    else:
-        frase = "Nell’ultima ora Bitcoin è " + ("salito" if ora > 0 else "sceso")
-    if m['novita']:
-        frase = '\n'.join(m['novita']).rstrip('.')
-    return (f"\n🔎 <b>Cosa tenere d’occhio</b>\n"
-            f"Dalle {m['dalle']} Bitcoin è passato da {usd(m['riferimento'])} a {usd(p)} "
-            f"({variazione(p,m['riferimento'])}). In questo periodo ha toccato un minimo di {usd(m['minimo'])} "
-            f"e un massimo di {usd(m['massimo'])}.\n"
-            f"{frase}. I primi livelli da osservare sono {usd(m['minimo1'])} e {usd(m['massimo1'])}, "
-            "il minimo e il massimo dell’ultima ora.")
+    righe = ['🔎 <b>Da tenere d’occhio</b>', *[n.rstrip('.') + '.' for n in m['novita']]]
+    righe.append(f"Minimo e massimo dell’ultima ora: {usd(m['minimo1'])} e {usd(m['massimo1'])}. "
+                 f"Dalle {m['dalle']}: {variazione(p, m['riferimento'])}.")
+    return '\n'.join(righe)
 
 
 def usd(x):
@@ -105,74 +91,78 @@ def tendenza(fase):
     return f"📊 Bitcoin è sotto {n} medie settimanali su {tot}: la tendenza di fondo non è chiara." + spiega
 
 
-def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False, medie=''):
+def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=True, sera=False, medie='', trade=''):
+    """Report breve: prima cosa è successo e cosa aspettarsi, poi i dettagli. Un numero, la sua fonte e la sua ora."""
+    import etf, liquidazioni
     v = r.get('verifica') or {}
     p = v.get('prezzo_base', r['price'])
     if not v.get('analisi'):
         return ''
     ora = datetime.fromisoformat(v['at'])
     titolo = '🌙 Bitcoin · Report serale' if sera else '☀️ Bitcoin · Report del mattino'
-    righe = [f"<b>{titolo} del {ora.astimezone(ROMA):%d/%m · ore %H:%M} · Prezzo {usd(p)}</b>"]
+    righe = [f"<b>{titolo} del {ora.astimezone(ROMA):%d/%m · ore %H:%M}</b>"]
     m = r.get('mercato_breve')
     prima = v.get('precedente')
-    andamento = []
+    cambio = []
     if m:
-        andamento.append(f"{variazione(p,m['ieri'])} nelle ultime 24 ore · {variazione(p,m['un_ora'])} nell’ultima ora.")
-    if prima:
-        data = datetime.fromisoformat(prima['at'])
-        fascia = prima.get('fascia')
-        if fascia and data < ora < data + timedelta(hours=24):
-            dove = 'sotto la fascia' if p < fascia[1] else 'sopra la fascia' if p > fascia[3] else 'nella fascia'
-            andamento.append(f"Bitcoin è {dove} del report delle {data.astimezone(ROMA):%H:%M} "
-                             f"({usd(fascia[1])}–{usd(fascia[3])}). La verifica a 24 ore è ancora aperta.")
-    if andamento:
-        righe.extend(['\n📊 <b>Andamento di Bitcoin</b>', *andamento])
+        cambio.append(f"{variazione(p, m['ieri'])} in 24 ore")
+    if prima and prima.get('p0'):
+        data = datetime.fromisoformat(prima['at']).astimezone(ROMA)
+        cambio.append(f"{variazione(p, prima['p0'])} dal report del {data:%d/%m alle %H:%M}")
+    righe.append(f"<b>{usd(p)}</b>" + (' · ' + ' · '.join(cambio) if cambio else ''))
+
+    if prima and prima.get('fascia'):
+        data, f = datetime.fromisoformat(prima['at']), prima['fascia']
+        if data < ora < data+timedelta(hours=24):
+            dove = 'sotto la fascia' if p < f[1] else 'sopra la fascia' if p > f[3] else 'dentro la fascia'
+            righe.append(f"È {dove} di quel report ({usd(f[1])}–{usd(f[3])}), verifica ancora aperta.")
+
+    scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
+    b = v['band'][1]
+    righe.append(f"\n🔮 <b>Fino al {scadenza:%d/%m alle %H:%M}</b>")
+    righe.append(f"1 probabilità su 2 di finire tra <b>{usd(b[1])}</b> e <b>{usd(b[3])}</b>.")
+    quote = v.get('quote')
+    if quote and len(quote) == 3 and sum(quote) == 100:
+        su, laterale, giu = quote
+        righe.append(f"🟢 Rialzo · {su}% (oltre {usd(p*1.01)})\n🟡 Laterale · {laterale}% (entro ±1%)\n🔴 Ribasso · {giu}% (sotto {usd(p*.99)})")
+        if abs(su-giu) <= 5:
+            righe.append("Nessun dato verificato indica una direzione.")
+
     c = v.get('ultime', {}).get('1')
     if c and c.get('fascia'):
         data = datetime.fromisoformat(c['at']).astimezone(ROMA)
-        b = c['fascia']
-        dove = 'nella' if c['in50'] else 'fuori dalla'
-        righe.append(f"\n🎯 <b>Verifica del report del {data:%d/%m alle %H:%M}</b>")
-        righe.append(f"Dopo 24 ore Bitcoin era a {usd(c['actual'])}, {dove} fascia in cui lo davamo con 1 probabilità su 2 ({usd(b[1])}–{usd(b[3])}).")
-        if c['minimo'] < b[1] or c['massimo'] > b[3]:
-            righe.append(f"Durante le 24 ore ha oscillato tra {usd(c['minimo'])} e {usd(c['massimo'])}.")
-    scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
-    b = v['band'][1]
-    righe.append(f"\n🔮 <b>Previsione a 24 ore</b>\nPrezzo stimato per il {scadenza:%d/%m alle %H:%M}")
-    quote = v.get('quote')
-    if quote and len(quote)==3 and sum(quote)==100:
-        su, laterale, giu = quote
-        basso, alto = usd(p*.99), usd(p*1.01)
-        righe.extend([
-            f"🟢 <b>Rialzo · {su}%</b> — oltre {alto}",
-            f"🟡 <b>Laterale · {laterale}%</b> — tra {basso} e {alto}",
-            f"🔴 <b>Ribasso · {giu}%</b> — sotto {basso}",
-        ])
-        if abs(su-giu) <= 5:
-            righe.append("Le probabilità di rialzo e ribasso sono vicine. Non emerge una direzione chiara.")
-        righe.append("<i>Stime del modello, ancora in verifica. Laterale significa entro ±1% dal prezzo di partenza.</i>")
-    righe.append(f"\n🎯 <b>Fascia centrale</b>\nIl modello stima 1 probabilità su 2 di chiudere le 24 ore tra {usd(b[1])} e {usd(b[3])}. Durante la giornata il prezzo può uscire dalla fascia e rientrare.")
+        f = c['fascia']
+        dove = 'dentro la' if c['in50'] else 'fuori dalla'
+        righe.append(f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia {usd(f[1])}–{usd(f[3])}.")
+
+    for blocco in (liquidazioni.zone(r.get('liqmap'), p), liquidazioni.fatte(r.get('gate'))):
+        if blocco:
+            righe.append('\n' + blocco)
+    if r.get('etf'):
+        righe.append('\n' + etf.frase(r['etf']))
+
     rapporto = v['analisi']['misure']['vol7_30']
     if rapporto and rapporto >= 1.25:
-        righe.append("⚠️ Negli ultimi 7 giorni le oscillazioni sono state più forti del solito.")
+        righe.append("\n⚠️ Negli ultimi 7 giorni le oscillazioni sono state più forti del solito.")
     for evento in r.get('extra', []):
         quando = datetime.fromisoformat(evento['at'].replace('Z','+00:00'))
         if quando.tzinfo and ora < quando <= ora+timedelta(days=1):
             from html import escape
-            righe.append(f"📅 Evento da seguire — {escape(evento['why'])}.")
+            righe.append(f"📅 Da seguire: {escape(evento['why'])}.")
             break
     if ora.astimezone(ROMA).weekday() == 6 and not sera:
-        settimana = v['band'][7]
-        mese = v['analisi']['fasce']['30']
+        settimana, mese = v['band'][7], v['analisi']['fasce']['30']
         righe.append(f"\nFra 7 giorni · 1 probabilità su 2 tra {usd(settimana[1])} e {usd(settimana[3])}.")
-        righe.append(f"Fra 30 giorni · tra {usd(mese[1])} e {usd(mese[3])}. È un esperimento: questa stima non l’abbiamo ancora verificata, non usatela per decidere.")
+        righe.append(f"Fra 30 giorni · tra {usd(mese[1])} e {usd(mese[3])}. È un esperimento non ancora verificato.")
     if sera and ora.astimezone(ROMA).weekday() == 6 and v.get('settimana'):
         casi = v['settimana']
-        righe.append(f"\nUltimi 7 giorni · Il prezzo è finito dentro la fascia «1 probabilità su 2» in {sum(x['in50'] for x in casi)} verifiche su {len(casi)}. Se le stime sono giuste, deve succedere circa la metà delle volte.")
+        righe.append(f"\nUltimi 7 giorni · dentro la fascia in {sum(x['in50'] for x in casi)} verifiche su {len(casi)} (dovrebbero essere circa la metà).")
     if m:
-        righe.append(sintesi(m, p))
+        righe.append('\n' + sintesi(m, p))
     if medie:
         righe.append(medie)
+    if trade:
+        righe.append('\n' + trade)
     prossimo = "domani alle 07:00" if sera else "oggi alle 21:00"
-    righe.extend([f"\n🕒 <b>Prossimo report programmato</b> · {prossimo} (ora italiana)", '', LINK, '<i>Non sono consigli finanziari.</i>'])
+    righe.extend([f"\n🕒 Prossimo report: {prossimo}", LINK, '<i>Non sono consigli finanziari.</i>'])
     return '\n'.join(righe)

@@ -10,6 +10,7 @@ Anche i messaggi del canale dicono quali fonti non si leggono in quel momento (n
 import json, os, time, urllib.request
 
 FILE = os.environ.get('PROBLEMI_FILE', os.path.expanduser('~/bots/problemi-fonti.json'))
+PROMEMORIA = 7*86400  # un guasto che dura si ricorda una volta a settimana
 DOPO = 2  # fallimenti di fila prima del messaggio privato (allarme ogni 5 min ≈ 10 minuti); il log li ha tutti
 
 def _carica():
@@ -44,9 +45,13 @@ def esito(fonte, errore=None, chi='allarme momento caldo'):
         s.update(fila=s.get('fila', 0)+1, ultimo=err[:300], dal=s.get('dal') or time.strftime('%d/%m %H:%M'), chi=chi)
         print(f"PROBLEMA FONTE {fonte} ({s['fila']}° di fila): {err[:300]}")
         if s['fila'] >= DOPO and not s.get('avvisato'):
+            s['ricordato'] = time.time()
             s['avvisato'] = _invia(f"⚠️ Fonte dati che non si legge ({chi})\nFonte: {fonte}\nErrore: {err[:300]}\n"
                                    f"Fallisce dal {s['dal']} ({s['fila']} volte di fila). Finché non si sistema, i controlli che usano questa fonte NON funzionano.\n"
                                    "Da fare: leggere il nuovo formato o prendere gli stessi dati da un'altra fonte.")
+        elif s.get('avvisato') and time.time()-s.get('ricordato', 0) >= PROMEMORIA:
+            if _invia(f"⏰ Ancora non si legge ({chi}): {fonte}, dal {s['dal']} ({s['fila']} volte di fila). Ultimo errore: {err[:200]}"):
+                s['ricordato'] = time.time()
         st[fonte] = s
     try: _salva(st)
     except Exception as e: print('Stato dei problemi non salvato:', type(e).__name__, e)
