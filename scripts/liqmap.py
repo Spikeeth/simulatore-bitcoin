@@ -49,7 +49,7 @@ def build(get, price, oi_total, step_pct=1.0, span_pct=30, budget_s=330):
         return max(c, key=lambda l: l[2 if side == 'long' else 3]) if c else None
     def nearest(side, below):
         col = 2 if side == 'long' else 3
-        c = [l for l in levels if (l[0] < price if below else l[1] > price) and l[col] >= SOGLIA_BTC]
+        c = [l for l in levels if (l[0] < price if below else l[1] > price) and l[col] >= SOGLIA_BTC and min(abs(l[0]/price-1), abs(l[1]/price-1)) <= .10]
         return (max if below else min)(c, key=lambda l: l[0]) if c else None
     tot_long = sum(l[2] for l in levels if l[1] <= price); tot_short = sum(l[3] for l in levels if l[0] >= price)
     return {'at': time.strftime('%Y-%m-%dT%H:%M:00Z', time.gmtime()), 'price': price, 'accounts': asked, 'positions': len(pos),

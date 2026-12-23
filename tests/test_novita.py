@@ -17,15 +17,21 @@ def report(direzione='rialzo', ieri=99000):
                               band={1: [95000, 98000, 100000, 102000, 105000]}), mercato_breve=dict(ieri=ieri), extra=[])
 
 
-def serie(candela):
-    """candela(i) -> (apertura, massimo, minimo, chiusura)"""
+def serie(candela, minuti_funding=()):
+    """candela(i) -> (apertura, massimo, minimo, chiusura), i = minuti dall'entrata"""
     def get(url):
         q = parse_qs(urlparse(url).query)
+        a = int(q['startTime'][0])
         if 'fundingRate' in url:
-            return [{'fundingRate': '0.0001', 'markPrice': '100000'}]
-        a, n = int(q['startTime'][0]), int(q['limit'][0])
+            fine = int(q['endTime'][0])
+            return [{'fundingRate': '0.0001', 'markPrice': '100000', 'fundingTime': (MINUTO+m)*60000}
+                    for m in minuti_funding if a <= (MINUTO+m)*60000 <= fine]
+        n = int(q['limit'][0])
         return [[a+i*60000, *candela((a+i*60000)//60000-MINUTO)] for i in range(n)]
     return get
+
+
+PIATTA = (100000, 100100, 99900, 100000)
 
 
 def posizione(d, direzione='rialzo'):
@@ -38,34 +44,41 @@ def posizione(d, direzione='rialzo'):
     return testo
 
 
+def sera():
+    return dict(report('ribasso'), verifica=dict(report('ribasso')['verifica'], at='2026-12-24T20:00:00+00:00'))
+
+
 def test_trade():
     assert t.decidi(report('rialzo'), 'x')[0] == 'long'
     assert t.decidi(report('ribasso'), 'x')[0] == 'short'
     assert t.decidi(report('laterale', 99000), 'x')[0] == 'long'
     assert t.decidi(report(None, 101000), 'x')[0] == 'short'
     assert t.decidi(report(None, 100000), 'x')[0] in ('long', 'short')
+    assert 'In senso contrario: gli ETF' in t.decidi(dict(report(), etf=dict(netto=-5e7)), 'x')[1]
     assert t.distanze(report(), 'long') == (.02, .03)
     with tempfile.TemporaryDirectory() as d:
         testo = posizione(d)
-        assert '🟢 LONG · 200 $ a leva 5' in testo and '98.000 $' in testo and '103.000 $' in testo and 'non copiatela' in testo
-        assert t.prepara(report(), 'mattina') == ''  # stesso turno: una sola posizione
-        # ancora aperta
-        assert t.aggiorna(serie(lambda i: (100000, 100100, 99900, 100000)), INVIO+timedelta(hours=1))
-        assert 'esito' not in t.carica()['trades'][0]
-        # stop e take profit nella stessa candela: conta lo stop
-        t.aggiorna(serie(lambda i: (100000, 104000, 97000, 100000) if i == 5 else (100000, 100100, 99900, 100000)), INVIO+timedelta(hours=2))
+        assert '🟢 LONG · 200 $ a leva 5' in testo and '98.000 $' in testo and '103.000 $' in testo and t.AVVISO in testo
+        # resta aperta per giorni, senza scadenza, e il turno dopo non ne apre un'altra
+        t.aggiorna(serie(lambda i: PIATTA, (100, 3000)), INVIO+timedelta(days=3))
         x = t.carica()['trades'][0]
-        assert x['fonte'] == 'perpetuo' and x['esito']['motivo'] == 'stop' and x['esito']['ambiguo']
-        assert x['esito']['lordo'] == -20 and x['esito']['netto'] == -21.09  # commissioni 0,99 e funding 0,10
-        assert '+0,1% a favore' in x['esito']['perche']  # il massimo dopo lo stop non conta
-    with tempfile.TemporaryDirectory() as d:
-        posizione(d)
-        t.aggiorna(serie(lambda i: (100000, 100100, 99900, 100000)), INVIO+timedelta(days=2))
+        assert 'esito' not in x and x['lati']['long']['funding'] == .2
+        aggiornata = t.prepara(sera(), 'sera')
+        assert '🟢 LONG' in aggiornata and 'Adesso 100.000 $' in aggiornata and '2 giorni' in aggiornata
+        t.conferma('2026-12-24T20:00:00+00:00', INVIO.isoformat(), 8)
+        assert len(t.carica()['trades']) == 1
+        # stop e take profit nella stessa candela: conta lo stop; il funding si somma una volta sola
+        dopo = 3*1440+60
+        t.aggiorna(serie(lambda i: (100000, 104000, 97000, 100000) if i == dopo else PIATTA, (100, 3000, dopo+500)), INVIO+timedelta(days=4))
         x = t.carica()['trades'][0]
-        assert x['esito']['motivo'] == 'scadenza' and x['confronti']['sempre long'] < 0 and x['confronti']['sempre short'] < 0
-        assert t.bilancio(t.carica())['chiusi'] == 1
-        dopo = t.prepara(dict(report(), verifica=dict(report()['verifica'], at='2026-12-24T20:00:00+00:00')), 'sera')
-        assert 'Chiuse dall’ultimo report' in dopo and 'Storico: 1 chiuse' in dopo
+        assert x['esito']['motivo'] == 'stop' and x['esito']['ambiguo'] and x['esito']['funding'] == .2
+        assert x['esito']['netto'] == -21.19 and '+0,1% a favore' in x['esito']['perche'] and 'confronti' in x
+        # chiusa: al turno successivo se ne apre una nuova e la vecchia viene raccontata una volta sola
+        nuova = t.prepara(sera(), 'sera')
+        assert 'Chiuse dall’ultimo report' in nuova and '🔴 SHORT' in nuova and 'Storico: 1 chiuse' in nuova
+        t.conferma('2026-12-24T20:00:00+00:00', (INVIO+timedelta(days=4)).isoformat())
+        assert len(t.carica()['trades']) == 2
+        assert 'Chiuse dall’ultimo report' not in t.prepara(sera(), 'mattina')
     with tempfile.TemporaryDirectory() as d:  # senza conferma di Telegram non entra nello storico
         t.FILE = d+'/trade.json'
         t.prepara(report(), 'mattina')
@@ -74,7 +87,27 @@ def test_trade():
     with tempfile.TemporaryDirectory() as d:  # prezzi mancanti: rinvio, niente numeri inventati
         posizione(d)
         t.aggiorna(lambda url: [], INVIO+timedelta(hours=3))
-        assert 'esito' not in t.carica()['trades'][0]
+        x = t.carica()['trades'][0]
+        assert 'esito' not in x and 'visto' not in x
+
+
+def test_coinalyze():
+    import coinalyze
+    sedi = [{'code': 'A', 'name': 'Binance'}, {'code': 'Y', 'name': 'Gate.io'}, {'code': 'Z', 'name': 'Ignota'}]
+    mercati = [dict(symbol=s, exchange=e, base_asset='BTC', quote_asset='USDT', is_perpetual=True)
+               for s, e in (('b', 'A'), ('g', 'Y'), ('z', 'Z'))]
+    def chiedi(barre):
+        return lambda p: mercati if p == '/future-markets' else sedi if p == '/exchanges' else \
+            [{'symbol': s, 'history': [{'t': 3600*23, 'l': l, 's': sh}, {'t': 3600*24, 'l': 999, 's': 999}]} for s, l, sh in barre]
+    x = coinalyze.leggi(dict(long_liq=10, short_liq=100), ora=3600*24+5, chiedi=chiedi([('b', 1000, 2000), ('g', 11, 99)]))
+    assert (x['long_liq'], x['short_liq'], x['sedi']) == (1011, 2099, ['Binance', 'Gate.io'])  # barra in corso esclusa
+    for barre in ([('g', 100, 10)], []):
+        try:
+            coinalyze.leggi(dict(long_liq=10, short_liq=100), ora=3600*24+5, chiedi=chiedi(barre))
+        except ValueError:
+            continue
+        raise AssertionError('dati sbagliati accettati')
+    assert 'Binance' in liquidazioni.fatte(x) and 'Solo Gate.io' in liquidazioni.fatte(None, dict(long_liq=1e6, short_liq=2e6))
 
 
 def test_ricevuta():
@@ -86,6 +119,9 @@ def test_ricevuta():
         t.prepara(r, 'mattina')
         ricevuta = dict(turno='mattina', giorno='2026-12-24', at=verifica_at, eventi=[], chiavi=['a'], messaggio=9, inviato=INVIO.isoformat())
         g.scrivi(g.RICEVUTA, ricevuta)
+        with patch.object(t, 'conferma', side_effect=OSError('disco')), patch.object(problemi, 'esito'):
+            g.applica_ricevuta()
+        assert Path(g.RICEVUTA).exists()  # registrazione fallita: la ricevuta resta
         g.applica_ricevuta()
         g.scrivi(g.RICEVUTA, ricevuta)  # arresto prima di cancellarla: si riapplica senza doppioni
         g.applica_ricevuta()
@@ -106,11 +142,12 @@ def test_liquidazioni():
     m = liqmap.build(get, 47100, 50000)
     assert m['nearLong'][2] == 60 and m['bigLong'][2] == 1246  # la fascia da 10 BTC è sotto soglia, quella a -19% fuori dal 10%
     testo = liquidazioni.zone(m, 47100)
-    assert 'più vicino' in testo and 'più grande' in testo and 'solo Hyperliquid' in testo and '60 BTC' in testo and '1.246 BTC' in testo
+    assert 'Long liquidabili più vicini' in testo and 'il blocco più grande' in testo and 'solo Hyperliquid' in testo and '1.246 BTC' in testo
+    due = liquidazioni.zone(dict(m, nearShort=[47300, 47700, 0, 500], bigShort=None), 47100)
+    assert due.index('Short liquidabili') < due.index('Long liquidabili')  # prima il lato con più BTC
     assert liquidazioni.zone(None, 47100) == ''
-    assert '46.000' not in liquidazioni.zone(m, 45000).split('⬇️')[-1] or '⬇️' not in liquidazioni.zone(dict(m, nearLong=m['nearLong'], bigLong=None), 45000)
-    assert '. ' not in liquidazioni._zona('long', [46000, 46500, 1234, 0], 2, 47100).split('BTC')[0] and '(1.234 BTC, 2%)' in liquidazioni._zona('long', [46000, 46500, 1234, 0], 2, 47100)
-    assert '4,7 milioni' in liquidazioni.fatte(dict(long_liq=4700000, short_liq=19600000))
+    assert 'il prezzo è già dentro' in liquidazioni._zona([47000, 47200, 80, 0], 2, 47100)
+    assert '0,2%' in liquidazioni._zona([46500, 47000, 80, 0], 2, 47100)
 
 
 def test_etf():

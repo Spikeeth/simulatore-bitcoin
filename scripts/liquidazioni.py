@@ -9,38 +9,44 @@ def _usd(x):
     return f'{x:,.0f}'.replace(',', '.') + ' $'
 
 
-def _zona(lato, z, col, prezzo):
+def _zona(z, col, prezzo):
     btc = f'{z[col]:,.0f}'.replace(',', '.')
-    d = 0 if z[0] <= prezzo <= z[1] else 100*abs((z[0]+z[1])/2/prezzo-1)
-    distanza = f'{d:.0f}%' if d >= 1 else 'meno dell’1%'
-    return f"{lato} {_usd(z[0])}–{_usd(z[1])} ({btc} BTC, {distanza})"
+    if z[0] <= prezzo <= z[1]:
+        dove = 'il prezzo è già dentro'
+    else:
+        d = 100*min(abs(z[0]/prezzo-1), abs(z[1]/prezzo-1))
+        dove = 'a ' + f'{d:.1f}'.replace('.', ',') + '%'
+    return f"{_usd(z[0])}–{_usd(z[1])} ({btc} BTC, {dove})"
 
 
-def fatte(gate):
-    """Liquidazioni già avvenute nelle ultime 24 ore (Gate.io)."""
-    if not gate:
+def fatte(dati, gate=None):
+    """Liquidazioni già avvenute nelle ultime 24 ore: più exchange se disponibili, altrimenti solo Gate.io."""
+    q = dati or gate
+    if not q:
         return ''
     m = lambda x: f'{x/1e6:.1f}'.replace('.', ',') + ' milioni $'
-    return f"💥 Già liquidati in 24 ore (solo Gate.io): {m(gate['long_liq'])} di long, {m(gate['short_liq'])} di short."
+    fonte = f"Fonte Coinalyze: {', '.join(dati['sedi'])}." if dati else 'Solo Gate.io.'
+    return (f"💥 <b>Già liquidati in 24 ore</b>\nLong: {m(q['long_liq'])} · Short: {m(q['short_liq'])}\n<i>{fonte}</i>")
 
 
 def zone(lm, prezzo):
-    """Gruppo più vicino (almeno la soglia) e gruppo più grande entro il 10%, da una mappa Hyperliquid."""
+    """Gruppo più vicino per lato (prima il lato con più BTC) e più grande entro il 10%."""
     if not lm or not lm.get('levels'):
         return ''
-    righe = []
-    for lato, col, vicino, grande in (('long', 2, 'nearLong', 'bigLong'), ('short', 3, 'nearShort', 'bigShort')):
-        superata = (lambda z: z[0] >= prezzo) if lato == 'long' else (lambda z: z[1] <= prezzo)
+    lati = []
+    for nome, col, vicino, grande in (('Long', 2, 'nearLong', 'bigLong'), ('Short', 3, 'nearShort', 'bigShort')):
+        superata = (lambda z: z[0] > prezzo) if nome == 'Long' else (lambda z: z[1] < prezzo)
         v, g = (z if z and not superata(z) else None for z in (lm.get(vicino), lm.get(grande)))
-        parti = []
-        if v:
-            parti.append('più vicino: ' + _zona(lato, v, col, prezzo))
+        if not v:
+            continue
+        riga = f"{'⬇️' if nome == 'Long' else '⬆️'} {nome} liquidabili più vicini: {_zona(v, col, prezzo)}"
         if g and g != v:
-            parti.append('più grande: ' + _zona(lato, g, col, prezzo))
-        if parti:
-            righe.append(('⬇️ ' if lato == 'long' else '⬆️ ') + ' · '.join(parti))
-    if not righe:
+            riga += f"\n     il blocco più grande: {_zona(g, col, prezzo)}"
+        lati.append((v[col], riga))
+    if not lati:
         return ''
     ora = datetime.fromisoformat(lm['at'].replace('Z', '+00:00')).astimezone(ROMA)
-    cop = f", circa il {100*lm['coverage']:.0f}% delle posizioni aperte lì" if lm.get('coverage') else ''
-    return '\n'.join([f"🧲 <b>Zone di liquidazione</b> (solo Hyperliquid, lettura delle {ora:%H:%M}{cop})", *righe])
+    cop = f", circa il {100*lm['coverage']:.0f}% delle posizioni aperte lì" if lm.get('coverage') else ', copertura non nota'
+    return '\n'.join([f"🧲 <b>Zone di liquidazione</b> (solo Hyperliquid, ore {ora:%H:%M}{cop})",
+                      *[riga for _, riga in sorted(lati, key=lambda x: -x[0])],
+                      '<i>Se il prezzo entra in una di queste fasce, quelle posizioni possono essere chiuse a forza e il movimento può accelerare.</i>'])

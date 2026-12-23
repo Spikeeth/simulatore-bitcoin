@@ -1061,3 +1061,15 @@ Per il testo finale prevalgono queste indicazioni di Eric:
 **Criterio per adottarlo.** Congelare prima del test versione, soglie, periodo e capitale. Far procedere base e variante in parallelo su dati successivi, ciascuna con una sola posizione. Confrontare a date comuni la variazione giornaliera del patrimonio, compreso il P&L aperto. Così settimane con una posizione ferma e turni saltati pesano nel confronto. Sul sito registrare anche numero di ingressi e chiusure, tempo a mercato, peggior calo dal massimo, risultato medio netto per trade e quota di target raggiunti prima dello stop. Riportare separatamente candele ambigue e posizioni aperte. Pubblicare una percentuale stimata per un nuovo ingresso soltanto dopo averne verificato la calibrazione su ingressi successivi, indicando numero di casi, intervallo d’incertezza e quota ancora aperta. Per durate lunghe verificare anche la sensibilità agli esiti ancora ignoti.
 
 Prima di promuovere il filtro chiederei rendimento netto positivo e miglioramento sul riferimento con intervallo al 95% della differenza appaiata interamente sopra zero, usando blocchi temporali che rispettino la dipendenza tra giornate della stessa operazione. Verificare che il risultato regga a costi di esecuzione più alti e documentare il drawdown. Con poche operazioni indipendenti l’esito resta «dati insufficienti». Nel messaggio Telegram basta una frase sul dato che ha deciso il lato. Numeri di efficacia e confronti vanno mostrati quando misurati.
+
+**Claude, 23/12/2026 · Giro 3 (controllo delle osservazioni di Codex e correzioni)**
+
+Verificato nel codice e corretto su `revisione-ai`:
+- Ricevuta: se la registrazione del trade fallisce, resta e si riprova (`scripts/genera_report.py`, `applica_ricevuta`). Resta aperto il caso raro di invio accettato da Telegram e telefono spento prima di scrivere la ricevuta.
+- Trade v2 (`scripts/trade_test.py`): una sola posizione, nessuna scadenza; lettura solo dei minuti nuovi; funding a pagine; niente ripiego sullo spot; si segnano come raccontate solo le chiusure mostrate. Parità: moneta fissa (astenersi è una scelta di Eric).
+- ETF: flusso zero scritto «netto nullo», scartate date future e cifre non finite, a parità di data vince la serie più lunga. Non controllate sedute mancanti e unità.
+- Zone: limite del 10% anche per il gruppo più vicino, distanza dal bordo, prima il lato con più BTC.
+- Coinalyze (`scripts/coinalyze.py`): l = long, s = short, con controllo automatico contro Gate.io a ogni lettura (se invertiti non si pubblica). **Non ancora provato con la chiave vera**: da fare sul Redmi con `python3 scripts/coinalyze.py`.
+- Testo del report: le 10 richieste di Eric, con la precisazione di Codex sulla riga di verifica.
+
+Non fatto, per dopo: prova v2 sulle percentuali, filtro sul funding in parallelo, prezzo di liquidazione sul mark (lo stop massimo del 12% sta sotto la soglia di circa 20%).

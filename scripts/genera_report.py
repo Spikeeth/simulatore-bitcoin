@@ -259,6 +259,11 @@ def build(force=False, turno=None):
         try: gt = verifica.gate(get)
         except Exception as e: gt = None; errors.append(f'Gate.io: {e}')
         r['gate'] = gt
+        r.pop('liquidati', None)
+        try:
+            import coinalyze
+            if coinalyze.chiave(): r['liquidati'] = coinalyze.leggi(gt)
+        except Exception as e: errors.append(f'Coinalyze: {e}')
         try:
             import liqmap
             r['liqmap'] = liqmap.build(get, P, (lv.get('oi_hist') or {}).get(now.date().isoformat()))
@@ -280,7 +285,7 @@ def build(force=False, turno=None):
     if yb or bl:  # la riga delle fonti dice da dove vengono davvero i numeri di oggi
         r['sources'] = r['sources'].replace('Borsa, tassi, inflazione e dollaro FRED (St. Louis Fed).', 'FRED (St. Louis Fed) non rispondeva: ' + ('Borsa e titoli di Stato da Yahoo Finance' if yb else 'Borsa FRED') + ', ' + ('inflazione dal BLS e tassi Fed del report precedente' if bl else 'tassi e inflazione FRED') + ', dollaro FRED se letto.')
     import problemi  # ogni sezione: letta bene o no, e il proprietario lo sa (messaggio privato dopo 2 fallimenti di fila)
-    for f in ('Bitcoin', 'On-chain', 'Leva nel mercato', 'Borsa americana', 'Umore e liquidità', 'Economia', 'ETF americani', 'funding', 'eurusd', 'Gate.io', 'mappa liquidazioni', 'verifica'):
+    for f in ('Bitcoin', 'On-chain', 'Leva nel mercato', 'Borsa americana', 'Umore e liquidità', 'Economia', 'ETF americani', 'funding', 'eurusd', 'Gate.io', 'mappa liquidazioni', 'Coinalyze', 'verifica'):
         problemi.esito('report: ' + f, next((x for x in errors if x.startswith(f + ':')), None), chi='report Bitcoin')
     for k in ('Binance 24 ore', 'FRED non risponde', 'Stablecoin (DefiLlama)', 'Forza del dollaro (FRED)', 'Deribit DVOL'):
         problemi.esito('report: ' + k, next((a for a in AVVISI if a.startswith(k)), None), chi='report Bitcoin')
@@ -319,12 +324,14 @@ def applica_ricevuta():
     scrivi(STATE, st)
     import verifica
     verifica.segna_pubblicata(x['at'], x['eventi'])
+    import problemi
     try:
         import trade_test
         trade_test.conferma(x['at'], x['inviato'], x['messaggio'])
-    except Exception as e:  # il Trade test non deve mai fermare i report
-        import problemi
-        problemi._invia(f'Trade test non registrato ({type(e).__name__}: {e}). Il report è partito.')
+    except Exception as e:  # il Trade test non ferma i report; la ricevuta resta e si riprova al giro dopo
+        problemi.esito('Trade test: registrazione', e, chi='report Bitcoin')
+        return
+    problemi.esito('Trade test: registrazione', None, chi='report Bitcoin')
     os.remove(RICEVUTA)
 
 def controllato(r, testo, turno=None):
@@ -401,7 +408,7 @@ def extra(r):
         out += f"\n🟡↔️ <b>Laterale</b>, 1 caso su 2: fra {r100(b[1])} e {r100(b[3])}, centro {r100(b[2])}."
         out += f"\n🔴⬇️ <b>Ribasso</b>, 1 caso su 4: sotto {r100(b[1])}, fino a circa {r100(b[0])} nei casi più forti."
     import liquidazioni
-    for blocco in (liquidazioni.zone(m, r['price']), liquidazioni.fatte(r.get('gate'))):
+    for blocco in (liquidazioni.zone(m, r['price']), liquidazioni.fatte(r.get('liquidati'), r.get('gate'))):
         if blocco: out += '\n\n' + blocco
     return out
 

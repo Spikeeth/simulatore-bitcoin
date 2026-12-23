@@ -5,7 +5,7 @@ e si tiene il dato più recente. La Borsa americana chiude alle 22 italiane (le 
 cambio ora): alle 21 il dato del giorno non esiste, al mattino di solito c'è quello del giorno prima.
 Il dato si mostra con la sua data. Non vota nella direzione finché non è provato.
 """
-import json, os, urllib.request
+import json, math, os, urllib.request
 from datetime import date
 
 TFTC = 'https://www.tftc.io/bitcoin-etf-flows/latest.json'
@@ -44,10 +44,12 @@ def leggi(get):
             lette.append((sessioni_soso(_soso(os.environ['SOSOVALUE_KEY'])), 'SoSoValue'))
         except Exception as e:
             errori.append(f'SoSoValue {type(e).__name__}')
+    oggi = date.today().isoformat()
+    lette = [({g: v for g, v in s.items() if g <= oggi and math.isfinite(v)}, f) for s, f in lette]
     lette = [x for x in lette if x[0]]
     if not lette:
         raise ValueError('flussi ETF non letti: ' + (', '.join(errori) or 'risposta vuota'))
-    s, fonte = max(lette, key=lambda x: max(x[0]))
+    s, fonte = max(lette, key=lambda x: (max(x[0]), len(x[0])))
     giorni = sorted(s)
     return dict(data=giorni[-1], netto=s[giorni[-1]], somma5=sum(s[g] for g in giorni[-5:]), n=len(giorni[-5:]), fonte=fonte)
 
@@ -58,8 +60,8 @@ def milioni(x):
 
 def frase(e):
     d = date.fromisoformat(e['data'])
-    verso = 'entrati' if e['netto'] > 0 else 'usciti'
-    return (f"🏦 <b>ETF americani</b> · {d.day} {MESI[d.month-1]}: {milioni(e['netto'])} netti (soldi {verso}). "
+    verso = ' netti (soldi entrati)' if e['netto'] > 0 else ' netti (soldi usciti)' if e['netto'] < 0 else ', flusso netto nullo'
+    return (f"🏦 <b>ETF americani</b> · {d.day} {MESI[d.month-1]}: {milioni(e['netto'])}{verso}. "
             f"Ultime {e['n']} sedute: {milioni(e['somma5'])}. Fonte: {e['fonte']}.")
 
 

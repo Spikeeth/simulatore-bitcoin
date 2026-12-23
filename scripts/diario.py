@@ -50,10 +50,10 @@ def variazione(p, base):
 
 
 def sintesi(m, p):
-    righe = ['🔎 <b>Da tenere d’occhio</b>', *[n.rstrip('.') + '.' for n in m['novita']]]
-    righe.append(f"Minimo e massimo dell’ultima ora: {usd(m['minimo1'])} e {usd(m['massimo1'])}. "
-                 f"Dalle {m['dalle']}: {variazione(p, m['riferimento'])}.")
-    return '\n'.join(righe)
+    """Solo se è successo qualcosa di nuovo e controllabile nell'ultima ora."""
+    if not m['novita']:
+        return ''
+    return '\n'.join(['🔎 <b>Da tenere d’occhio</b>', *[n.rstrip('.') + '.' for n in m['novita']]])
 
 
 def usd(x):
@@ -103,39 +103,33 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     righe = [f"<b>{titolo} del {ora.astimezone(ROMA):%d/%m · ore %H:%M}</b>"]
     m = r.get('mercato_breve')
     prima = v.get('precedente')
-    cambio = []
-    if m:
-        cambio.append(f"{variazione(p, m['ieri'])} in 24 ore")
-    if prima and prima.get('p0'):
-        data = datetime.fromisoformat(prima['at']).astimezone(ROMA)
-        cambio.append(f"{variazione(p, prima['p0'])} dal report del {data:%d/%m alle %H:%M}")
-    righe.append(f"<b>{usd(p)}</b>" + (' · ' + ' · '.join(cambio) if cambio else ''))
-
-    if prima and prima.get('fascia'):
-        data, f = datetime.fromisoformat(prima['at']), prima['fascia']
-        if data < ora < data+timedelta(hours=24):
-            dove = 'sotto la fascia' if p < f[1] else 'sopra la fascia' if p > f[3] else 'dentro la fascia'
-            righe.append(f"È {dove} di quel report ({usd(f[1])}–{usd(f[3])}), verifica ancora aperta.")
+    rispetto = 'da stamattina' if sera else 'da ieri sera'
+    cambio = ''
+    if m and m.get('riferimento'):
+        cambio = f"{variazione(p, m['riferimento'])} {rispetto}"
+    elif prima and prima.get('p0') and ora-datetime.fromisoformat(prima['at']) < timedelta(hours=18):
+        cambio = f"{variazione(p, prima['p0'])} {rispetto}"
+    righe.append(f"Prezzo attuale <b>{usd(p)}</b>" + (f" · {cambio}" if cambio else ''))
 
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
-    b = v['band'][1]
-    righe.append(f"\n🔮 <b>Fino al {scadenza:%d/%m alle %H:%M}</b>")
-    righe.append(f"1 probabilità su 2 di finire tra <b>{usd(b[1])}</b> e <b>{usd(b[3])}</b>.")
     quote = v.get('quote')
     if quote and len(quote) == 3 and sum(quote) == 100:
         su, laterale, giu = quote
-        righe.append(f"🟢 Rialzo · {su}% (oltre {usd(p*1.01)})\n🟡 Laterale · {laterale}% (entro ±1%)\n🔴 Ribasso · {giu}% (sotto {usd(p*.99)})")
-        if abs(su-giu) <= 5:
-            righe.append("Nessun dato verificato indica una direzione.")
+        righe.append(f"\n🔮 <b>Probabilità a 24 ore</b> (fino al {scadenza:%d/%m alle %H:%M})")
+        righe.append(f"🟢 Rialzo · {su}%\n🟡 Laterale · {laterale}% (entro ±1%)\n🔴 Ribasso · {giu}%")
+        righe.append("<i>(Rimangono solo probabilità.)</i>")
 
     c = v.get('ultime', {}).get('1')
     if c and c.get('fascia'):
         data = datetime.fromisoformat(c['at']).astimezone(ROMA)
         f = c['fascia']
         dove = 'dentro la' if c['in50'] else 'fuori dalla'
-        righe.append(f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia {usd(f[1])}–{usd(f[3])}.")
+        frase = f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia {usd(f[1])}–{usd(f[3])}."
+        if c.get('reale') in NOMI and c.get('quote'):
+            frase += f" È stato {c['reale']}: il modello gli dava il {c['quote'][NOMI.index(c['reale'])]}%."
+        righe.append(frase)
 
-    for blocco in (liquidazioni.zone(r.get('liqmap'), p), liquidazioni.fatte(r.get('gate'))):
+    for blocco in (liquidazioni.zone(r.get('liqmap'), p), liquidazioni.fatte(r.get('liquidati'), r.get('gate'))):
         if blocco:
             righe.append('\n' + blocco)
     if r.get('etf'):
@@ -157,7 +151,7 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     if sera and ora.astimezone(ROMA).weekday() == 6 and v.get('settimana'):
         casi = v['settimana']
         righe.append(f"\nUltimi 7 giorni · dentro la fascia in {sum(x['in50'] for x in casi)} verifiche su {len(casi)} (dovrebbero essere circa la metà).")
-    if m:
+    if m and sintesi(m, p):
         righe.append('\n' + sintesi(m, p))
     if medie:
         righe.append(medie)

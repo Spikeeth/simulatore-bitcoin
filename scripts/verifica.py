@@ -173,7 +173,7 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     esiti = []
     for c in data['checks']:
         if c['h'] == 1 and c['at'] in registrate:
-            esiti.append(dict(c, fascia=registrate[c['at']]['band'][1]))
+            esiti.append(dict(c, fascia=registrate[c['at']]['band'][1], quote=registrate[c['at']].get('quote')))
     ultime = {str(c['h']): c for c in data['checks'] if c['h'] != 1}
     if esiti:
         ultime['1'] = esiti[-1]
@@ -187,4 +187,4 @@ def update(hist, ohlc, p0, dvol, oi_hist, fund, events, today, gt, lm, report, g
     for h in HORIZONS:
         c = [x for x in data['checks'] if x['h'] == h][-60:]
         if c: by_h[h] = {'n': len(c), 'in50': round(sum(x['in50'] for x in c)/len(c), 3), 'in90': round(sum(x['in90'] for x in c)/len(c), 3)}
-    return {'analisi': corrente.get('analisi'), 'prezzo_base': corrente['p0'], 'punteggi': strategia.punteggi(data), 'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'fund': fund, 'vecchie': corrente['vecchie'], 'at': corrente['at']}
+    return {'analisi': corrente.get('analisi'), 'prezzo_base': corrente['p0'], 'punteggi': strategia.punteggi(data), 'quote': corrente.get('quote'), 'precedente': prima, 'settimana': settimana, 'k90': data['k90'], 'k50': data['k50'], 'sig': round(sig, 5), 'dvol': dvol, 'volSrc': 'Deribit' if dvol else '30 giorni', 'stats': stats, 'byH': by_h, 'review': rev, 'band': corrente['band'], 'date': today, 'ultime': ultime, 'direzione': corrente['direzione'], 'fund': fund, 'segnali': corrente.get('segnali'), 'vecchie': corrente['vecchie'], 'at': corrente['at']}
