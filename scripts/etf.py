@@ -58,15 +58,11 @@ def milioni(x):
     return f"{'+' if x > 0 else '−' if x < 0 else ''}{abs(x)/1e6:,.0f}".replace(',', '.') + ' milioni $'
 
 
-def parole(x):
-    """Senza segni: «usciti 77 milioni $» si legge meglio di «−77 milioni $»."""
-    return ('entrati ' if x > 0 else 'usciti ' if x < 0 else 'netto nullo, ') + milioni(abs(x)).lstrip('+')
-
-
 def frase(e):
     d = date.fromisoformat(e['data'])
-    return (f"🏦 <b>ETF americani</b> (fondi in Borsa che comprano Bitcoin) · {d.day} {MESI[d.month-1]}: {parole(e['netto'])}. "
-            f"Nelle ultime {e['n']} sedute: {parole(e['somma5'])}. Fonte: {e['fonte']}.")
+    verso = ' netti (soldi entrati)' if e['netto'] > 0 else ' netti (soldi usciti)' if e['netto'] < 0 else ', flusso netto nullo'
+    return (f"🏦 <b>ETF americani</b> · {d.day} {MESI[d.month-1]}: {milioni(e['netto'])}{verso}. "
+            f"Ultime {e['n']} sedute: {milioni(e['somma5'])}. Fonte: {e['fonte']}.")
 
 
 def riga(e):

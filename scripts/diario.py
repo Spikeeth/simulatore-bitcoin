@@ -124,7 +124,7 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         data = datetime.fromisoformat(c['at']).astimezone(ROMA)
         f = c['fascia']
         dove = 'dentro la' if c['in50'] else 'fuori dalla'
-        frase = f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia {usd(f[1])}–{usd(f[3])}."
+        frase = f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia fra {usd(f[1])} e {usd(f[3])}."
         if c.get('reale') in NOMI and c.get('quote'):
             frase += f" È stato {c['reale']}: il modello gli dava il {c['quote'][NOMI.index(c['reale'])]}%."
         righe.append(frase)

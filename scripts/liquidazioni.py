@@ -16,7 +16,7 @@ def _zona(z, col, prezzo):
     else:
         d = 100*min(abs(z[0]/prezzo-1), abs(z[1]/prezzo-1))
         dove = 'a ' + f'{d:.1f}'.replace('.', ',') + '%'
-    return f"{_usd(z[0])}–{_usd(z[1])} ({btc} BTC, {dove})"
+    return f"fra {_usd(z[0])} e {_usd(z[1])} ({btc} BTC, {dove})"
 
 
 def fatte(dati, gate=None):
