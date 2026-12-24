@@ -9,7 +9,7 @@ from pathlib import Path
 
 import diario
 
-MARCA = Path.home()/'.simulatore-bitcoin'/'prova-20261224-2'
+MARCA = Path.home()/'.simulatore-bitcoin'/'prova-20261224-3'
 FINO_A = '2026-12-27'
 
 

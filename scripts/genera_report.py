@@ -353,7 +353,7 @@ def avvisi(r, old_price, why):
     for l in crossed: invia(f"🎯 <b>Bitcoin a {usd(r['price'])}</b>: ha raggiunto la zona {l['why'].lower()} ({usd(l['price'])}).\nIn passato da qui, sei mesi dopo: " + ', '.join(sign(a) + '%' for a in l['after']) + '.' + note)
     if why.startswith('movimento'):
         ch = 100*(r['price']/old_price-1); invia(f"⚡ <b>Bitcoin {'su' if ch > 0 else 'giù'} del {it(abs(ch), 1)}%</b> dall’ultimo report: ora {usd(r['price'])}." + note)
-    elif why in ('mattina', 'sera'):
+    elif why in ('mattina', 'sera', 'test'):
         import diario
         st = json.load(open(STATE)) if os.path.exists(STATE) else {}
         import medie, problemi
@@ -378,6 +378,8 @@ def avvisi(r, old_price, why):
         except Exception as errore:
             avvisi_privati.append(f'Trade test non preparato ({type(errore).__name__}: {errore}).')
         testo = diario.report_mattino(r, sera=why == 'sera', medie=medie.frasi(r['medie_eventi'], usd), trade=blocco)
+        if why == 'test':
+            testo = '🆕 <b>NUOVO REPORT TEST</b>\n\n' + testo.replace('☀️ Bitcoin · Report del mattino', '📊 Bitcoin · Report', 1)
         if not controllato(r, testo, why):
             return  # turno non segnato: al prossimo giro si rifanno dati, previsione e controllo
         inviato = telegram(testo)
@@ -412,12 +414,20 @@ def extra(r):
         if blocco: out += '\n\n' + blocco
     return out
 
+PROVA_UFFICIALE = '2026-12-24'  # chiesta da Eric: un report nel canale alle 14, una volta sola
+
+def prova_ufficiale(now, state):
+    ora = now.astimezone(ROME)
+    return (ora.date().isoformat() == PROVA_UFFICIALE and '13:55' <= f'{ora:%H:%M}' < '16:00'
+            and state.get('test', '') < PROVA_UFFICIALE)
+
 def due():
     """Decide se è ora: le 7 italiane, un'ora dopo un evento, o un movimento forte del prezzo."""
     old = json.load(open(REPORT)); events = json.load(open(EVENTS))['events']; now = datetime.now(UTC)
     last = datetime.fromisoformat(old['updated'].replace('Z', '+00:00'))
     local = (now + timedelta(minutes=10)).astimezone(ROME)  # parte 10 minuti prima: raccogliere i dati richiede alcuni minuti
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    if prova_ufficiale(now, state): return 'test'
     # il report del mattino si segna a parte: un report manuale dopo mezzanotte non lo deve far saltare
     if local.hour >= 21 and state.get('sera', '') < local.date().isoformat(): return 'sera'
     if 7 <= local.hour < 21 and state.get('mattina', '') < local.date().isoformat(): return 'mattina'

@@ -4,7 +4,10 @@ Regole versione 2 (Punto 14 di revisione/DISCUSSIONE.md):
 - una sola posizione aperta; finché è aperta non se ne aprono altre; nessuna scadenza;
 - direzione: quella dei segnali pesati; se è laterale o manca, il verso delle ultime 24 ore; in parità, moneta fissa;
 - 200 $ di margine a leva 5 (1.000 $ di posizione);
-- stop: la distanza dal bordo sfavorevole della fascia centrale a 24 ore; take profit a 1,5 volte;
+- stop: un movimento «tipico» di un giorno (volatilità giornaliera, fra 1% e 6%); take profit a 1,5 volte.
+  Senza un vantaggio sulla direzione nessun livello rende: conta solo quanto pesano commissioni e funding rispetto
+  al rischio. Stop stretti pagano molto in commissioni (1%: un decimo del rischio), stop larghi in funding;
+  fra 1 e 2 volte la volatilità giornaliera il costo è quasi al minimo;
 - entrata: apertura del primo minuto intero dopo la conferma di Telegram, perpetuo Binance;
 - se la stessa candela tocca stop e take profit conta lo stop;
 - commissioni 0,05% per lato e funding veri.
@@ -78,11 +81,8 @@ def decidi(r, chiave):
     return lato, perche
 
 
-def distanze(r, lato):
-    v = r['verifica']
-    p, b = v['prezzo_base'], v['band'][1]
-    stop = (p-b[1])/p if lato == 'long' else (b[3]-p)/p
-    stop = min(.12, max(.005, stop))  # mai sotto lo 0,5% né vicino alla liquidazione (circa 20% con leva 5)
+def distanze(r):
+    stop = min(.06, max(.01, r['verifica']['sig']))  # con leva 5 lo stop vale al massimo il 30% dei 200 $
     return stop, stop*RAPPORTO
 
 
@@ -141,11 +141,14 @@ def testo(t, d, nuovi, adesso=None):
         if not fresco:
             righe.append('Prezzo della posizione non aggiornato: verifica rinviata.')
         else:
+            segno = 1 if t['lato'] == 'long' else -1
             ora = netto(t['lato'], entrata, t['ultimo'], t['lati'][t['lato']]['funding'])['netto']
-            righe.append(f"Adesso {usd(t['ultimo'])}: <b>{usd(ora, True)}</b> al netto dei costi (Bitcoin {pct(t['ultimo']/entrata-1)} dall’entrata), dopo {durata(t['minuti'])}.")
+            righe.append(f"Adesso {usd(t['ultimo'])}: <b>{usd(ora, True)}</b> al netto dei costi (Bitcoin {pct(t['ultimo']/entrata-1)} dall’entrata, {pct(LEVA*segno*(t['ultimo']/entrata-1))} con leva {LEVA}), dopo {durata(t['minuti'])}.")
     else:
         righe.append(f"Entrata: primo prezzo dopo {'questo messaggio' if t.get('nuova') else 'l’apertura, in registrazione'} (circa {usd(t['base'])})")
-    righe.append(f"Stop loss {circa}{usd(stop)} ({usd(-(MARGINE*LEVA*t['stop']+costi), True)}) · Take profit {circa}{usd(target)} ({usd(MARGINE*LEVA*t['target']-costi, True)})")
+    for nome, prezzo, quota in (('Stop loss', stop, -t['stop']), ('Take profit', target, t['target'])):
+        righe.append(f"{nome} {circa}{usd(prezzo)}: {pct(quota)} dal prezzo ({pct(LEVA*quota)} con leva {LEVA})")
+    righe.append(f"In dollari, costi compresi: {usd(-(MARGINE*LEVA*t['stop']+costi), True)} allo stop, {usd(MARGINE*LEVA*t['target']-costi, True)} al take profit.")
     righe.append(f"Perché {t['lato'].upper()}: {t['perche']}.")
     if nuovi:
         righe.append('\n<b>Chiuse dall’ultimo report</b>')
@@ -173,7 +176,7 @@ def prepara(r, turno, salva=True):
         if v.get('direzione') not in ('rialzo', 'ribasso') and not (r.get('mercato_breve') or {}).get('ieri'):
             return ''  # manca l'andamento delle 24 ore: meglio non aprire che tirare a sorte
         lato, perche = decidi(r, chiave)
-        stop, target = distanze(r, lato)
+        stop, target = distanze(r)
         nuova = t = dict(id=chiave, versione=VERSIONE, turno=turno, at=v['at'], lato=lato, perche=perche, base=v['prezzo_base'],
                          stop=round(stop, 5), target=round(target, 5),
                          dati=dict(direzione=v.get('direzione'), quote=v.get('quote'), segnali=v.get('segnali'),

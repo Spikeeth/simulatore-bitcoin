@@ -28,7 +28,7 @@ def problemi(r, testo, turno=None, ora=None):
         out.append('nel testo ci sono valori vuoti o segnaposto (None, nan, parentesi graffe)')
     if not testo or len(testo) > 4000:
         out.append('testo vuoto o oltre il limite di Telegram')
-    if turno not in ('mattina', 'sera'):
+    if turno not in ('mattina', 'sera', 'test'):
         return out
     v = r.get('verifica') or {}
     a = v.get('analisi')

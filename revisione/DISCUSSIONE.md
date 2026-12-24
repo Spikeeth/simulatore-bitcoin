@@ -1097,3 +1097,9 @@ Eric ha dato l'ok a portare tutto su main. `scripts/anteprima.py` manda una prov
 **Claude, 24/12/2026 · Rischio di movimento forte al posto delle tre percentuali (approvato da Eric)**
 
 Prova su 1.799 giorni, usando ogni volta solo il passato (chiusure giornaliere in `history.json`): per «sale o scende» trend a 7 e 30 giorni, media a 200, giorno prima e agitazione stanno fra −0,21% e +0,07% di miglioramento del Brier, cioè niente. Per «movimento oltre il 3%» l'agitazione dà +0,67% e separa i casi: 14,5% dopo giorni calmi, 18,8% normali, 27,6% agitati. Il report ora mostra questo (`scripts/rischio.py`). La prova è fatta dopo aver scelto soglie e finestre: va ricontrollata sulle previsioni dal vivo.
+
+**Claude, 24/12/2026 · Stop e percentuali del Trade (test), report ufficiale di prova alle 14 (chiesti da Eric)**
+
+- Stop = volatilità giornaliera (`sig`, fra 1% e 6%), take profit 1,5 volte. Senza vantaggio sulla direzione, P(target prima) = 40% per qualsiasi ampiezza: cambiano solo i costi. Costo stimato in frazione del rischio = 0,001/s + 0,00045·s/σ²; con σ = 3,3%: s=1% → 10%, 2% → 5,8%, 3,3% → 4,3%, 5% → 4,1% (minimo teorico a 1,5σ, curva piatta). Scelto 1σ: costo quasi minimo e durata tipica di 1–2 giorni.
+- Il messaggio mostra le distanze in % dal prezzo e con leva 5.
+- Report ufficiale una tantum il 24/12 alle 14 (`scripts/genera_report.py`, `prova_ufficiale`): apre il primo trade, non entra nei punteggi delle previsioni.

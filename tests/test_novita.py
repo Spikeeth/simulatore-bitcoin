@@ -14,7 +14,7 @@ MINUTO = int(INVIO.timestamp())//60+1
 
 def report(direzione='rialzo', ieri=99000):
     return dict(verifica=dict(at='2026-12-24T06:00:00+00:00', direzione=direzione, prezzo_base=100000,
-                              band={1: [95000, 98000, 100000, 102000, 105000]}), mercato_breve=dict(ieri=ieri), extra=[])
+                              band={1: [95000, 98000, 100000, 102000, 105000]}, sig=.02), mercato_breve=dict(ieri=ieri), extra=[])
 
 
 def serie(candela, minuti_funding=()):
@@ -55,9 +55,10 @@ def test_trade():
     assert t.decidi(report(None, 101000), 'x')[0] == 'short'
     assert t.decidi(report(None, 100000), 'x')[0] in ('long', 'short')
     assert 'In senso contrario: gli ETF' in t.decidi(dict(report(), etf=dict(netto=-5e7)), 'x')[1]
-    assert t.distanze(report(), 'long') == (.02, .03)
+    assert t.distanze(report()) == (.02, .03)
     with tempfile.TemporaryDirectory() as d:
         testo = posizione(d)
+        assert '−2,0% dal prezzo (−10,0% con leva 5)' in testo and '+3,0% dal prezzo (+15,0% con leva 5)' in testo
         assert '🟢 LONG · 200 $ a leva 5' in testo and '98.000 $' in testo and '103.000 $' in testo and t.AVVISO in testo
         # resta aperta per giorni, senza scadenza, e il turno dopo non ne apre un'altra
         t.aggiorna(serie(lambda i: PIATTA, (100, 3000)), INVIO+timedelta(days=3))
@@ -89,6 +90,15 @@ def test_trade():
         t.aggiorna(lambda url: [], INVIO+timedelta(hours=3))
         x = t.carica()['trades'][0]
         assert 'esito' not in x and 'visto' not in x
+
+
+def test_prova_ufficiale():
+    import genera_report as g
+    alle = lambda h, m, g=24: datetime(2026, 12, g, h, m, tzinfo=UTC)-timedelta(hours=1)  # ora italiana
+    assert g.prova_ufficiale(alle(13, 55), {}) and g.prova_ufficiale(alle(14, 30), {})
+    assert not g.prova_ufficiale(alle(13, 40), {}) and not g.prova_ufficiale(alle(16, 0), {})
+    assert not g.prova_ufficiale(alle(14, 0, 25), {})
+    assert not g.prova_ufficiale(alle(14, 5), {'test': '2026-12-24'})
 
 
 def test_rischio():
