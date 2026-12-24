@@ -145,7 +145,7 @@ def testo(t, d, nuovi, adesso=None):
             righe.append(f"Adesso {usd(t['ultimo'])}: <b>{usd(ora, True)}</b> al netto dei costi (Bitcoin {pct(t['ultimo']/entrata-1)} dall’entrata), dopo {durata(t['minuti'])}.")
     else:
         righe.append(f"Entrata: primo prezzo dopo {'questo messaggio' if t.get('nuova') else 'l’apertura, in registrazione'} (circa {usd(t['base'])})")
-    righe.append(f"Stop loss {circa}{usd(stop)} ({usd(-(MARGINE*LEVA*t['stop']+costi), True)}) · Take profit {circa}{usd(target)} ({usd(MARGINE*LEVA*t['target']-costi, True)})")
+    righe.append(f"Stop loss {circa}{usd(stop)} (perdi circa {usd(MARGINE*LEVA*t['stop']+costi)}) · Take profit {circa}{usd(target)} (guadagni circa {usd(MARGINE*LEVA*t['target']-costi)})")
     righe.append(f"Perché {t['lato'].upper()}: {t['perche']}.")
     if nuovi:
         righe.append('\n<b>Chiuse dall’ultimo report</b>')

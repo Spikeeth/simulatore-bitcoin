@@ -25,7 +25,8 @@ def fatte(dati, gate=None):
     if not q:
         return ''
     m = lambda x: f'{x/1e6:.1f}'.replace('.', ',') + ' milioni $'
-    fonte = f"Fonte Coinalyze: {', '.join(dati['sedi'])}." if dati else 'Solo Gate.io.'
+    # Coinalyze chiede di citare la fonte con un collegamento
+    fonte = f"Fonte <a href=\"https://coinalyze.net\">Coinalyze</a>: {', '.join(dati['sedi'])}." if dati else 'Solo Gate.io.'
     return (f"💥 <b>Già liquidati in 24 ore</b>\nLong: {m(q['long_liq'])} · Short: {m(q['short_liq'])}\n<i>{fonte}</i>")
 
 
@@ -44,10 +45,9 @@ def zone(lm, prezzo):
         if g and g != v:
             riga += f"\n     il blocco più grande: {_zona(g, col, prezzo)}"
         lati.append((v[col], riga))
-    if not lati:
-        return ''
     ora = datetime.fromisoformat(lm['at'].replace('Z', '+00:00')).astimezone(ROMA)
     cop = f", circa il {100*lm['coverage']:.0f}% delle posizioni aperte lì" if lm.get('coverage') else ', copertura non nota'
     return '\n'.join([f"🧲 <b>Zone di liquidazione</b> (solo Hyperliquid, ore {ora:%H:%M}{cop})",
-                      *[riga for _, riga in sorted(lati, key=lambda x: -x[0])],
+                      *([riga for _, riga in sorted(lati, key=lambda x: -x[0])]
+                        or ['Nessun gruppo di almeno 50 BTC entro il 10% dal prezzo.']),
                       '<i>Se il prezzo entra in una di queste fasce, quelle posizioni possono essere chiuse a forza e il movimento può accelerare.</i>'])

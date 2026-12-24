@@ -172,7 +172,7 @@ def test_etf():
              recentSessions=[dict(date='2026-12-21', netFlowUsd=-216714055.46), dict(date='2026-12-18', netFlowUsd=12551830)])
     with patch.dict('os.environ', {}, clear=True):
         e = etf.leggi(lambda url: d)
-    assert e['data'] == '2026-12-21' and e['n'] == 2 and '−217 milioni' in etf.frase(e) and 'usciti' in etf.frase(e)
+    assert e['data'] == '2026-12-21' and e['n'] == 2 and 'usciti 217 milioni' in etf.frase(e) and '−' not in etf.frase(e)
     assert etf.riga(e)['rows'][0][3] == 'neutral'
     assert etf.sessioni_soso({'data': [{'date': '2026-12-22', 'total_net_inflow': -77000000}]}) == {'2026-12-22': -77000000.0}
     try:

@@ -73,15 +73,24 @@ def invertiti(totali, contratti, gate):
     return rovescio < .5*dritto
 
 
-def leggi(gate=None, ora=None, chiedi=get):
+def leggi(gate=None, ora=None, chiedi=get, note=None):
     fine = int(ora or time.time())//3600*3600
+    note = [] if note is None else note  # appunti per la prova privata: nessuna chiave, solo contratti e cifre
     contratti = scegli(chiedi('/future-markets'), chiedi('/exchanges'))
+    note.append(f"{len(contratti)} contratti scelti: " + ', '.join(f"{c['sede']} {c['quota']}" for c in contratti))
     if not contratti:
         raise ValueError('nessun contratto BTC trovato')
     simboli = {c['symbol'] for c in contratti}
     storia = chiedi(f"/liquidation-history?symbols={','.join(c['symbol'] for c in contratti)}&interval=1hour"
                     f"&from={fine-86400}&to={fine-1}&convert_to_usd=true")
     totali = somma(storia, simboli, fine-86400, fine)
+    for c in contratti:
+        if c['symbol'] in totali:
+            l, s = totali[c['symbol']]
+            note.append(f"{c['sede']} {c['quota']}: l {l/1e6:.2f} · s {s/1e6:.2f} milioni")
+    note.append('senza risposta: ' + (', '.join(f"{c['sede']} {c['quota']}" for c in contratti if c['symbol'] not in totali) or 'nessuno'))
+    if gate:
+        note.append(f"Gate.io diretto: long {gate['long_liq']/1e6:.2f} · short {gate['short_liq']/1e6:.2f} milioni")
     if invertiti(totali, contratti, gate):
         raise ValueError('lati long e short invertiti rispetto a Gate.io: cifre non pubblicate')
     long_, short = sum(v[0] for v in totali.values()), sum(v[1] for v in totali.values())

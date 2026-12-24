@@ -9,7 +9,7 @@ from pathlib import Path
 
 import diario
 
-MARCA = Path.home()/'.simulatore-bitcoin'/'prova-20261224'
+MARCA = Path.home()/'.simulatore-bitcoin'/'prova-20261224-2'
 FINO_A = '2026-12-27'
 
 
@@ -27,11 +27,23 @@ def esempio(get, cartella):
         except Exception as e:
             errori.append(f'{nome} ({type(e).__name__})')
 
-    import verifica, caldo, coinalyze, etf, trade_test
+    import verifica, liqmap, coinalyze, etf, trade_test
     P = leggi('prezzo', lambda: float(get('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT')['price'])) or r['price']
     gate = leggi('Gate.io', lambda: verifica.gate(get))
-    liquidati = leggi('Coinalyze', lambda: coinalyze.leggi(gate)) if coinalyze.chiave() else errori.append('Coinalyze: chiave non trovata')
-    mappa = leggi('zone Hyperliquid', lambda: caldo.mappa_recente(None, P))
+    note, liquidati = [], None
+    if not coinalyze.chiave():
+        errori.append('Coinalyze (chiave non trovata)')
+    else:
+        try:
+            liquidati = coinalyze.leggi(gate, note=note)
+        except Exception as e:  # i messaggi di questi errori non contengono la chiave
+            errori.append(f'Coinalyze ({type(e).__name__}: {str(e)[:200]})')
+
+    def zone():
+        meta, cx = get('https://api.hyperliquid.xyz/info', {'type': 'metaAndAssetCtxs'})
+        i = [a['name'] for a in meta['universe']].index('BTC')
+        return liqmap.build(get, P, float(cx[i]['openInterest']))  # lettura completa, come nel report vero
+    mappa = leggi('zone Hyperliquid', zone)
     r.pop('etf', None)
     netto = leggi('ETF', lambda: etf.leggi(get))
     if netto:
@@ -45,6 +57,8 @@ def esempio(get, cartella):
              + diario.report_mattino(r, sera=sera, trade=blocco))
     if liquidati:
         testo += f"\n\n✔️ Coinalyze letto: {liquidati['contratti']} contratti."
+    if note:
+        testo += '\n\n🔧 <b>Controllo Coinalyze</b> (solo per la prova)\n' + '\n'.join(note)
     if errori:
         testo += '\n\n⚠️ Non letto in questa prova: ' + ', '.join(errori) + '.'
     return testo
