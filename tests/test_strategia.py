@@ -47,23 +47,24 @@ def test_v2():
     registro['items'][1]['pubblicata'] = False  # quella delle +14 ore era già esclusa per sovrapposizione
     registro['items'][2]['pubblicata'] = False  # non pubblicata: fuori dai punteggi
     assert strategia.punteggi(registro)['dinamica']['n']==1
+    v['scossone']=dict(livello='normale',percentuale=19,solito=19,casi=900)
     r['verifica']=v
     for sera in (False,True):
         testo=diario.report_mattino(r,sera=sera)
-        assert 'Probabilità a 24 ore' in testo
+        assert 'Rischio di movimento forte' in testo and 'Rialzo ·' not in testo
         assert 'Manca un report' not in testo and 'Non sono consigli finanziari' in testo
         assert ('domani alle 07:00' if sera else 'oggi alle 21:00') in testo
         assert '102 $' in testo and 'favorito' not in testo and 'fino al' in testo
-        assert 'Rimangono solo probabilità' in testo and 'mista' not in testo
+        assert 'La direzione non è prevedibile' in testo and 'mista' not in testo
     import controlli
     giusto = dict(price=47600, verifica=dict(prezzo_base=47650, at=ora.isoformat(), quote=[30,40,30],
         band=[None,[45500,47000,47650,48300,49900]],
-        analisi=dict(fase=dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490}))))
-    assert all(label in testo for label in ('🟢','🟡','🔴','Probabilità a 24 ore'))
+        scossone=v['scossone'], analisi=dict(fase=dict(chiusura=47662, medie={'5':55993,'10':67868,'20':71714,'60':76084,'223':63490}))))
+    assert all(label in testo for label in ('⚡','Rischio di movimento forte','di solito'))
     prima=dict(at=(ora-timedelta(hours=14)).isoformat(),p0=105,fascia=[80,103,105,107,130])
     confronto=diario.report_mattino(dict(r,verifica=dict(v,precedente=prima)))
     assert 'ancora aperta' not in confronto and 'da ieri sera' in confronto
-    testo = 'Bitcoin a 47.650 $ Rialzo · 30% Laterale · 40% Ribasso · 30% Probabilità a 24 ore'
+    testo = 'Bitcoin a 47.650 $ Rialzo · 30% Laterale · 40% Ribasso · 30% Rischio di movimento forte (di solito 19%)'
     assert controlli.problemi(giusto,'Solo medie mobili','sera',ora)
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(minutes=5)) == []
     assert controlli.problemi(giusto, testo, 'mattina', ora+timedelta(hours=2))  # previsione vecchia

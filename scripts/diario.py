@@ -112,12 +112,13 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     righe.append(f"Prezzo attuale <b>{usd(p)}</b>" + (f" · {cambio}" if cambio else ''))
 
     scadenza = (ora+timedelta(days=1)).astimezone(ROMA)
-    quote = v.get('quote')
-    if quote and len(quote) == 3 and sum(quote) == 100:
-        su, laterale, giu = quote
-        righe.append(f"\n🔮 <b>Probabilità a 24 ore</b> (fino al {scadenza:%d/%m alle %H:%M})")
-        righe.append(f"🟢 Rialzo · {su}%\n🟡 Laterale · {laterale}% (entro ±1%)\n🔴 Ribasso · {giu}%")
-        righe.append("<i>(Rimangono solo probabilità.)</i>")
+    x, banda = v.get('scossone'), v.get('band')
+    if x and banda:
+        fascia = banda[1]
+        righe.append(f"\n⚡ <b>Rischio di movimento forte</b> (oltre 3%, in su o in giù) fino al {scadenza:%d/%m alle %H:%M}")
+        righe.append(f"Oggi: <b>{x['livello']}</b>, {x['percentuale']}% (di solito {x['solito']}%)")
+        righe.append(f"1 volta su 2 il prezzo resta fra {usd(fascia[1])} e {usd(fascia[3])}.")
+        righe.append("<i>La direzione non è prevedibile.</i>")
 
     c = v.get('ultime', {}).get('1')
     if c and c.get('fascia'):
@@ -125,8 +126,6 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         f = c['fascia']
         dove = 'dentro la' if c['in50'] else 'fuori dalla'
         frase = f"\n🎯 Report del {data:%d/%m alle %H:%M}, dopo 24 ore: {usd(c['actual'])}, {dove} fascia fra {usd(f[1])} e {usd(f[3])}."
-        if c.get('reale') in NOMI and c.get('quote'):
-            frase += f" È stato {c['reale']}: il modello gli dava il {c['quote'][NOMI.index(c['reale'])]}%."
         righe.append(frase)
 
     for blocco in (liquidazioni.zone(r.get('liqmap'), p), liquidazioni.fatte(r.get('liquidati'), r.get('gate'))):

@@ -1093,3 +1093,7 @@ La revisione settimanale è una cadenza per leggere le evidenze. La quantità e 
 - Punto 3 (revisione settimanale): la fa il controllo della domenica.
 
 Eric ha dato l'ok a portare tutto su main. `scripts/anteprima.py` manda una prova una sola volta sulla chat privata.
+
+**Claude, 24/12/2026 · Rischio di movimento forte al posto delle tre percentuali (approvato da Eric)**
+
+Prova su 1.799 giorni, usando ogni volta solo il passato (chiusure giornaliere in `history.json`): per «sale o scende» trend a 7 e 30 giorni, media a 200, giorno prima e agitazione stanno fra −0,21% e +0,07% di miglioramento del Brier, cioè niente. Per «movimento oltre il 3%» l'agitazione dà +0,67% e separa i casi: 14,5% dopo giorni calmi, 18,8% normali, 27,6% agitati. Il report ora mostra questo (`scripts/rischio.py`). La prova è fatta dopo aver scelto soglie e finestre: va ricontrollata sulle previsioni dal vivo.

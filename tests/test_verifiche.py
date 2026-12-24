@@ -41,9 +41,10 @@ def test_scadenze():
         assert [x['h'] for x in d['checks']] == [1,2,7,14,21]
         assert d['checks'][0]['reale'] == 'rialzo'
         r['verifica']['ultime'] = {str(c['h']):c for c in d['checks']}
+        r['verifica']['scossone'] = dict(livello='alto', percentuale=28, solito=19, casi=290)
         for sera in (True, False):
             testo = diario.report_mattino(r,get,salva=False,sera=sera)
-            assert 'fino al' in testo and 'Probabilità a 24 ore' in testo and 'Punteggio' not in testo and len(testo)<3800
+            assert 'fino al' in testo and 'Rischio di movimento forte' in testo and '28%' in testo and 'Punteggio' not in testo and len(testo)<3800
         assert sum(r['verifica']['quote']) == 100
         assert diario.percentuali([99,101,102,98], 100) == [25,50,25]
         assert 'ETF americani' in arbitro.scadute(r,datetime(2026,12,13,tzinfo=UTC))

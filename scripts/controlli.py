@@ -63,11 +63,11 @@ def problemi(r, testo, turno=None, ora=None):
     for e in r.get('medie_eventi') or []:
         if not _numero(e.get('media')) or not .5 <= e['media']/p0 <= 1.5:
             out.append(f"media mobile {e.get('n')} ({e.get('tf')}) non plausibile: {e.get('media')}")
-    q = v.get('quote')
-    if not q or not all(parola in (testo or '') for parola in ('Rialzo ·', 'Laterale ·', 'Ribasso ·', 'Probabilità a 24 ore')):
-        out.append('report incompleto: mancano le probabilità')
-    if q is not None and (not isinstance(q, list) or len(q) != 3 or not all(_numero(x) and 0 <= x <= 100 for x in q) or sum(q) != 100):
-        out.append(f'percentuali degli scenari non valide: {q}')
+    x = v.get('scossone')
+    if not x or not all(parola in (testo or '') for parola in ('Rischio di movimento forte', 'di solito')):
+        out.append('report incompleto: manca il rischio di movimento forte')
+    if x and not all(_numero(x.get(k)) and 0 <= x[k] <= 100 for k in ('percentuale', 'solito')):
+        out.append(f'percentuali del rischio non valide: {x}')
     f = a.get('fase')
     if f:
         medie = list((f.get('medie') or {}).values())

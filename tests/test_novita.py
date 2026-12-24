@@ -91,6 +91,23 @@ def test_trade():
         assert 'esito' not in x and 'visto' not in x
 
 
+def test_rischio():
+    import rischio
+    from datetime import date
+    giorni, p = [], 100.0
+    for i in range(800):
+        calmo = (i//40) % 2 == 0
+        salto = (.05 if i % 5 == 0 else .001) if not calmo else .001
+        p *= 1 + (salto if i % 2 else -salto)
+        giorni.append([(date(2024, 1, 1)+timedelta(days=i)).isoformat(), p])
+    oggi = (date(2024, 1, 1)+timedelta(days=800)).isoformat()
+    x = rischio.calcola(giorni, oggi)
+    assert x['livello'] in ('basso', 'normale', 'alto') and 0 <= x['percentuale'] <= 100 and x['casi'] >= 50
+    assert rischio.calcola(giorni + [[oggi, p*3]], oggi) == x  # la giornata in corso non conta
+    assert rischio.calcola(giorni[:100], oggi) is None
+    assert rischio.calcola(giorni, '2027-01-01') is None  # storico vecchio: niente cifre
+
+
 def test_correzioni():
     assert t.durata(1) == '1 minuto' and t.durata(60) == '1 ora' and t.durata(3000) == '2 giorni'
     with tempfile.TemporaryDirectory() as d:
