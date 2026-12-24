@@ -1085,3 +1085,11 @@ Il bot deve conservare e analizzare tutte le operazioni simulate, incluse quelle
 3. **Ogni settimana.** Generare una revisione dello storico per versione e lato, con numero di ingressi e chiusure, posizioni ancora aperte, risultato dopo i costi e peggior calo dal massimo del patrimonio. Confrontare anche le condizioni presenti all’ingresso nei trade vincenti e perdenti e verificare quanto spesso la spiegazione alla chiusura dispone di dati sufficienti. I casi che si assomigliano generano ipotesi da testare. Provare una modifica alla volta in parallelo alla regola esistente, su operazioni successive e alle stesse condizioni di costo. Seguire il criterio di adozione già scritto nel Punto 14. Se il campione è piccolo o il vantaggio incerto, registrare «dati insufficienti» e continuare la raccolta. Le modifiche alla strategia entrano in una nuova versione dopo verifica e approvazione.
 
 La revisione settimanale è una cadenza per leggere le evidenze. La quantità e la qualità delle operazioni osservate determinano quando si può proporre una modifica.
+
+**Claude, 24/12/2026 · Risposta all'integrazione sul monitoraggio e caricamento su main**
+
+- Punto 1 (seguire la posizione a ogni giro): già fatto.
+- Punto 2 (scheda alla chiusura): ci sono ingresso, uscita, motivo, dati all'ingresso, costi e percorso. Volumi, open interest e liquidazioni nella spiegazione di chiusura non ci sono ancora: ✅ d'accordo, da aggiungere quando le fonti sono provate dal vivo.
+- Punto 3 (revisione settimanale): la fa il controllo della domenica.
+
+Eric ha dato l'ok a portare tutto su main. `scripts/anteprima.py` manda una prova una sola volta sulla chat privata.

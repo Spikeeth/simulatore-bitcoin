@@ -1,23 +1,53 @@
-"""Anteprima privata richiesta il 14 dicembre 2026, solo sul server del bot."""
+"""Prova privata chiesta da Eric il 24/12/2026: il report nuovo con i dati di adesso, solo sulla sua chat.
+
+Parte una volta sola dal server del bot. Non pubblica nel canale, non salva report, previsioni o trade.
+"""
 import json
 import os
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
-from datetime import datetime, UTC
+
 import diario
-import verifica
+
+MARCA = Path.home()/'.simulatore-bitcoin'/'prova-20261224'
+FINO_A = '2026-12-27'
 
 
-def esempio(cartella):
+def esempio(get, cartella):
+    """Ogni fonte è facoltativa: quello che non si legge viene elencato in fondo, non inventato."""
     r = json.loads((cartella/'report.json').read_text())
     hist = json.loads((cartella/'history.json').read_text())['p']
-    v = r['verifica']
-    prezzi = []
-    base = v.get('prezzo_base', r['price'])
-    verifica.project(hist, base, v['sig'], seed=int(base), prezzi24=prezzi)
-    v['quote'] = diario.percentuali(prezzi, base)
-    data = datetime.fromisoformat(v['at']).astimezone(diario.ROMA)
-    titolo = f"🧪 <b>Anteprima privata · dati del {data:%d/%m alle %H:%M}</b>\n\n"
-    return titolo + diario.report_mattino(r, sera=data.hour >= 18)
+    ora = datetime.now(UTC)
+    sera = datetime.now(diario.ROMA).hour >= 18
+    errori = []
+
+    def leggi(nome, fn):
+        try:
+            return fn()
+        except Exception as e:
+            errori.append(f'{nome} ({type(e).__name__})')
+
+    import verifica, caldo, coinalyze, etf, trade_test
+    P = leggi('prezzo', lambda: float(get('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT')['price'])) or r['price']
+    gate = leggi('Gate.io', lambda: verifica.gate(get))
+    liquidati = leggi('Coinalyze', lambda: coinalyze.leggi(gate)) if coinalyze.chiave() else errori.append('Coinalyze: chiave non trovata')
+    mappa = leggi('zone Hyperliquid', lambda: caldo.mappa_recente(None, P))
+    r.pop('etf', None)
+    netto = leggi('ETF', lambda: etf.leggi(get))
+    if netto:
+        r['etf'] = netto
+    r.update(price=P, gate=gate, liquidati=liquidati, liqmap=mappa)
+    r['verifica'] = verifica.update(hist, None, P, None, {}, None, [], ora.date().isoformat(), gate, mappa, r, get,
+                                    salva=False, turno='sera' if sera else 'mattina')
+    r['mercato_breve'] = leggi('candele Binance', lambda: diario.mercato(get, r['verifica'], sera))
+    blocco = leggi('Trade test', lambda: trade_test.prepara(r, 'prova', salva=False)) or ''
+    testo = ('🧪 <b>PROVA PRIVATA · non pubblicata nel canale</b>\n\n'
+             + diario.report_mattino(r, sera=sera, trade=blocco))
+    if liquidati:
+        testo += f"\n\n✔️ Coinalyze letto: {liquidati['contratti']} contratti."
+    if errori:
+        testo += '\n\n⚠️ Non letto in questa prova: ' + ', '.join(errori) + '.'
+    return testo
 
 
 def invia(get, cartella, marca):
@@ -25,7 +55,7 @@ def invia(get, cartella, marca):
     token = os.getenv('TELEGRAM_CANALE_TOKEN')
     if not token or not admin.isdecimal() or int(admin) <= 0 or marca.exists():
         return
-    testo = esempio(cartella)
+    testo = esempio(get, cartella)
     marca.parent.mkdir(parents=True, exist_ok=True)
     with marca.open('x') as f:
         f.write('in corso')
@@ -38,5 +68,5 @@ def invia(get, cartella, marca):
 
 
 def una_volta(get):
-    if datetime.now(UTC).date().isoformat() <= '2026-12-16':
-        invia(get, Path(__file__).resolve().parents[1], Path.home()/'.simulatore-bitcoin'/'anteprima-20261214')
+    if datetime.now(UTC).date().isoformat() <= FINO_A:
+        invia(get, Path(__file__).resolve().parents[1], MARCA)
