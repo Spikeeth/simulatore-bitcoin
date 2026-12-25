@@ -103,10 +103,10 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
     righe = [f"<b>{titolo} del {ora.astimezone(ROMA):%d/%m · ore %H:%M}</b>"]
     m = r.get('mercato_breve')
     prima = v.get('precedente')
-    rispetto = 'da stamattina' if sera else 'da ieri sera'
+    rispetto = 'dal report precedente' if sera else 'da ieri sera'
     cambio = ''
     if m and m.get('riferimento'):
-        cambio = f"{variazione(p, m['riferimento'])} {rispetto}"
+        cambio = f"{variazione(p, m['riferimento'])} {'dalle ' + m.get('dalle', '07:00') if sera else rispetto}"
     elif prima and prima.get('p0') and ora-datetime.fromisoformat(prima['at']) < timedelta(hours=18):
         cambio = f"{variazione(p, prima['p0'])} {rispetto}"
     righe.append(f"Prezzo attuale <b>{usd(p)}</b>" + (f" · {cambio}" if cambio else ''))
@@ -117,8 +117,8 @@ def report_mattino(r, get=None, gate=None, oi_hist=None, eventi_ieri=(), salva=T
         fascia = banda[1]
         righe.append(f"\n⚡ <b>Rischio di movimento forte</b> (oltre 3%, in su o in giù) fino al {scadenza:%d/%m alle %H:%M}")
         righe.append(f"Oggi: <b>{x['livello']}</b>, {x['percentuale']}% (di solito {x['solito']}%)")
-        righe.append(f"1 volta su 2 il prezzo resta fra {usd(fascia[1])} e {usd(fascia[3])}.")
-        righe.append("<i>La direzione non è prevedibile.</i>")
+        righe.append(f"1 volta su 2 il prezzo fra 24 ore sarà fra {usd(fascia[1])} e {usd(fascia[3])}.")
+        righe.append("<i>La percentuale è una frequenza storica: quante volte è successo in giorni simili, fra una chiusura giornaliera e la successiva. La direzione non è prevedibile.</i>")
 
     c = v.get('ultime', {}).get('1')
     if c and c.get('fascia'):

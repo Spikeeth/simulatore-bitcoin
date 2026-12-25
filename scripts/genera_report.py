@@ -51,7 +51,7 @@ def bitcoin():
     pts = [[r['time'][:10], round(float(r['PriceUSD']), 2 if float(r['PriceUSD']) < 100 else 0)] for r in hist]
     known = {d for d, _ in pts}; pts += [[d.isoformat(), round(c)] for d, _, _, c, *_ in days if d.isoformat() not in known]
     pts = [x for x in pts if x[0] < datetime.now(UTC).date().isoformat()]
-    json.dump({'source': 'Coin Metrics e Binance, chiusure giornaliere in dollari', 'p': sorted(pts)}, open(HISTORY, 'w'), separators=(',', ':'))
+    scrivi(HISTORY, {'source': 'Coin Metrics e Binance, chiusure giornaliere in dollari', 'p': sorted(pts)}, separators=(',', ':'))
     top = max(hist, key=lambda r: float(r['PriceUSD']))
     tp, td = float(top['PriceUSD']), date.fromisoformat(top['time'][:10])
     if price > tp: tp, td = price, days[-1][0]
@@ -290,8 +290,8 @@ def build(force=False, turno=None):
     for k in ('Binance 24 ore', 'FRED non risponde', 'Stablecoin (DefiLlama)', 'Forza del dollaro (FRED)', 'Deribit DVOL'):
         problemi.esito('report: ' + k, next((a for a in AVVISI if a.startswith(k)), None), chi='report Bitcoin')
     r['auto'] = True; r['dailyAt'] = '07:00'; r['errors'] = errors
-    json.dump(r, open(REPORT, 'w'), ensure_ascii=False, indent=1)
     state['last'] = r['updated']; scrivi(STATE, state)
+    scrivi(REPORT, r, ensure_ascii=False, indent=1)  # per ultimo: se qualcosa fallisce prima, due() rifà il report
     print('Report aggiornato', r['updated'], 'prezzo', P, 'media', M, 'errori:', errors or 'nessuno')
 
 PAGE = 'https://spikeeth.github.io/simulatore-bitcoin/'
@@ -307,11 +307,37 @@ def telegram(text):
         return (risposta.get('result') or {}).get('message_id') or True
     except Exception as e: print('Avviso non inviato:', type(e).__name__); return False
 
-def scrivi(path, data):
-    """Scrittura atomica: un arresto a metà non lascia file rotti."""
-    with open(path + '.tmp', 'w') as f:
-        json.dump(data, f, indent=1)
+def scrivi(path, data, **formato):
+    """Scrittura atomica: un arresto a metà o il disco pieno non lasciano file rotti."""
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(data, f, **(formato or {'indent': 1}))
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(path + '.tmp', path)
+
+def recupera(path):
+    """Se il file non si legge, rimette l'ultima versione buona salvata in git e avvisa Eric in privato."""
+    import valida
+    try:
+        with open(path, encoding='utf-8') as f: valida.controlla(f.read(), path)
+        return False
+    except (OSError, ValueError) as e: errore = e
+    import subprocess, problemi
+    cartella, nome = os.path.split(os.path.abspath(path))
+    git = lambda *a: subprocess.run(['git', '-C', cartella, *a], capture_output=True, check=True, timeout=60).stdout.decode('utf-8')
+    for c in git('log', '-20', '--format=%H', '--', nome).split():
+        try: data = valida.controlla(git('show', f'{c}:./{nome}'), nome)
+        except (ValueError, subprocess.CalledProcessError): continue
+        scrivi(path, data, ensure_ascii=False, **({'separators': (',', ':')} if path == HISTORY else {'indent': 1}))
+        problemi._invia(f'⚠️ {nome} era illeggibile ({type(errore).__name__}): ripristinata la copia salvata {c[:7]}.')
+        return True
+    raise errore
+
+def ripristina():
+    """Un recupero fallito non ferma il giro: lo storico si riscarica da solo in bitcoin()."""
+    for file in (REPORT, HISTORY):
+        try: recupera(file)
+        except Exception as e: print('Recupero non riuscito:', os.path.basename(file), type(e).__name__, e)
 
 def applica_ricevuta():
     """Riporta nello stato, nelle verifiche e nel Trade test un invio confermato. Si può ripetere senza danni."""
@@ -323,7 +349,8 @@ def applica_ricevuta():
     st['medie_scritte'] = (viste + [k for k in x['chiavi'] if k not in viste])[-300:]
     scrivi(STATE, st)
     import verifica
-    verifica.segna_pubblicata(x['at'], x['eventi'])
+    if x['turno'] != 'test':  # le prove non entrano nelle verifiche e nei punteggi
+        verifica.segna_pubblicata(x['at'], x['eventi'])
     import problemi
     try:
         import trade_test
@@ -454,6 +481,7 @@ if __name__ == '__main__':
         print('ANTEPRIMA · volatilità storica e ultima chiusura Binance disponibile')
         print(diario.report_mattino(esempio, sera=sera))
         sys.exit(0)
+    ripristina()
     if len(sys.argv) == 1 and os.getenv('FEEDBACK_ADMIN'):
         try:
             import anteprima
