@@ -1,0 +1,52 @@
+{
+ "versione": 2,
+ "trades": [
+  {
+   "id": "2026-12-25 sera v2",
+   "versione": 2,
+   "turno": "sera",
+   "at": "2026-12-25T20:25:00+00:00",
+   "lato": "long",
+   "perche": "i segnali non danno un verso, quindi decide l’andamento delle ultime 24 ore (+2,1%)",
+   "base": 49399.57,
+   "stop": 0.03168,
+   "target": 0.04752,
+   "dati": {
+    "direzione": "laterale",
+    "quote": [
+     29,
+     39,
+     32
+    ],
+    "segnali": {
+     "Bitcoin: Prezzo": 1,
+     "Bitcoin: Calo maggiore degli ultimi 30 giorni": -1,
+     "On-chain: Prezzo diviso media": 1,
+     "Borsa americana: Titoli di Stato a 10 anni": -1,
+     "Economia: Inflazione USA": -1,
+     "Umore e liquidità: Indice paura e avidità": 1
+    },
+    "etf": 281710395.5,
+    "funding": 1.25e-05,
+    "eventi": [
+     {
+      "at": "2027-01-08T14:30:00Z",
+      "why": "i dati americani sul lavoro"
+     },
+     {
+      "at": "2027-01-13T14:30:00Z",
+      "why": "il dato sull’inflazione americana"
+     },
+     {
+      "at": "2027-01-27T20:00:00Z",
+      "why": "la decisione della Fed"
+     }
+    ]
+   },
+   "inviato": "2026-12-25T20:25:43.849522+00:00",
+   "messaggio": 70
+  }
+ ],
+ "bozza": null,
+ "detti": []
+}
