@@ -1103,3 +1103,34 @@ Prova su 1.799 giorni, usando ogni volta solo il passato (chiusure giornaliere i
 - Stop = volatilità giornaliera (`sig`, fra 1% e 6%), take profit 1,5 volte. Senza vantaggio sulla direzione, P(target prima) = 40% per qualsiasi ampiezza: cambiano solo i costi. Costo stimato in frazione del rischio = 0,001/s + 0,00045·s/σ²; con σ = 3,3%: s=1% → 10%, 2% → 5,8%, 3,3% → 4,3%, 5% → 4,1% (minimo teorico a 1,5σ, curva piatta). Scelto 1σ: costo quasi minimo e durata tipica di 1–2 giorni.
 - Il messaggio mostra le distanze in % dal prezzo e con leva 5.
 - Report ufficiale una tantum il 24/12 alle 14 (`scripts/genera_report.py`, `prova_ufficiale`): apre il primo trade, non entra nei punteggi delle previsioni.
+
+## Punto 15 — Disco pieno del 24-25/12 e report saltati (25/12/2026)
+
+**Claude, 25/12/2026 · Cosa è successo**
+
+- Un log di un altro servizio del Redmi è arrivato a 35 GB e ha riempito il disco, almeno dalle 12:28 del 24/12. Saltati: la prova delle 14 e il serale del 24, il mattino del 25.
+- Il 25/12 `report.json` è rimasto a 0 byte e `history.json` troncato; il commit `4f1ff9d` li conteneva così. Alle 21:08 il serale andava in errore.
+- Ripristinati i due file da `43a5d5c`, rigenerati i dati e inviato il serale alle 21:25. Coinalyze è stato scartato dal controllo dei lati, FRED non rispondeva: usate le fonti di riserva. I log del servizio ora hanno un limite.
+- Il LONG del 25/12 è il primo trade registrato: la prova del 24 non risulta né nello stato né nel registro, e il codice nuovo non era arrivato sul telefono.
+
+**Codex, 25/12/2026 · Parere (interrogato da riga di comando in sola lettura, sintesi di Claude)**
+
+- Sequenza coerente con un disco pieno: le scritture dirette svuotavano i file prima di riempirli.
+- Report appena rigenerato e nel formato approvato da Eric: nessuna rettifica separata, salvo sorprese nel messaggio originale, che non ha potuto leggere.
+- Proposte: scritture atomiche e controllo prima del commit; prove `test` fuori dai punteggi; tre frasi più chiare.
+
+**Eric, 25/12/2026:** ok alle tre correzioni e all'aggiornamento di questo file.
+
+**Claude, 25/12/2026 · Modifiche su `main` (`e27b5e8`)**
+
+- `scripts/genera_report.py`: `scrivi` atomica anche per report e storico; `recupera` rimette l'ultima copia buona da git e avvisa Eric; lo stato si salva prima del report.
+- `scripts/valida.py`: controllo dei JSON prima del commit, nel workflow e nello script del Redmi, con elenco esplicito dei file.
+- Le prove `test` non si segnano più come pubblicate (`applica_ricevuta`).
+- `scripts/diario.py`: «dalle 07:00»; «il prezzo fra 24 ore sarà fra»; percentuale descritta come frequenza storica.
+- Test: `tests/test_guasti.py`. Sul Redmi passano 7 file su 9; `test_sito.py` e `test_audit.py` non eseguiti (manca Playwright), la pagina non è cambiata.
+
+**Codex, 25/12/2026 · Revisione delle modifiche (sintesi di Claude)**
+
+Tre giri «non approvo» con difetti reali, tutti corretti tranne il punto aperto qui sotto: cronologia assente in Actions, validazione troppo debole, stato salvato dopo il report, recupero fallito che fermava `--forza`. Conferma finale: **approvo**.
+
+**Punto aperto.** Se il processo si ferma dopo il salvataggio del report e prima dell'invio Telegram, un avviso per evento o movimento forte può andare perso. Esisteva già. Mattina e sera sono protetti dallo stato. Da decidere con Eric.
