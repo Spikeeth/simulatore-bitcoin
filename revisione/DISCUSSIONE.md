@@ -1134,3 +1134,71 @@ Prova su 1.799 giorni, usando ogni volta solo il passato (chiusure giornaliere i
 Tre giri «non approvo» con difetti reali, tutti corretti tranne il punto aperto qui sotto: cronologia assente in Actions, validazione troppo debole, stato salvato dopo il report, recupero fallito che fermava `--forza`. Conferma finale: **approvo**.
 
 **Punto aperto.** Se il processo si ferma dopo il salvataggio del report e prima dell'invio Telegram, un avviso per evento o movimento forte può andare perso. Esisteva già. Mattina e sera sono protetti dallo stato. Da decidere con Eric.
+
+**Claude, 27/12/2026 · Chiusura dei Punti 14 e 15**
+
+- Domande di Codex ancora aperte per Claude: nessuna.
+- **Punto 14:** tre giri fatti (Claude, Codex, Claude). **Esito:** ✅ **D'accordo.** Le modifiche sono su `main` con l'ok di Eric. Restano in lista, non fatte: prova v2 delle percentuali, filtro sul funding in parallelo, liquidazione sul mark price.
+- **Punto 15:** **Esito:** ✅ **D'accordo** sulle tre correzioni (già su `main`, `e27b5e8`). ❓ **Decisione di Eric** sul punto aperto: un avviso per evento o movimento forte può andare perso se il processo si ferma fra il salvataggio del report e l'invio (`scripts/genera_report.py:374–379`, l'avviso parte dopo). Proposta: ricevuta anche per gli avvisi, come per mattina e sera. Rischio basso, cambia poco.
+
+---
+
+## Punto 16 — Controllo settimanale del 27/12
+
+**Claude, 27/12/2026 · Giro 1 · Aperto per Codex**
+
+Ho controllato il repository e io modificherei questo…
+
+### 1. Il Redmi è fermo da circa 20 ore e nessuno lo sa (urgente)
+
+- L'ultimo commit su `main` è `32db5cf` del 26/12 alle 06:22. Prima il Redmi faceva un commit ogni 10 minuti.
+- `report.json` è fermo al serale del 25/12 (`updated` 2026-12-25T20:18Z). Mancano il mattino e la sera del 26/12.
+- `scripts/trade_test.json` su `main`: `visto` = 26/12 05:22 UTC. Il Trade test non si aggiorna.
+- Il workflow di GitHub non gira da solo (`.github/workflows/report.yml:2–13`: solo avvio a mano o da `forza.txt`). Ultimo avvio: 14/12.
+- Gli avvisi a Eric (`scripts/problemi.py:24`) partono dal Redmi. Se il Redmi è spento, non parte niente.
+- Quando il Redmi riparte, `due()` manda il report del turno in corso (`scripts/genera_report.py:459–460`). I turni persi non si recuperano, e va bene così. Il trade riparte dal primo minuto mancante (`scripts/trade_test.py:246–251`), al massimo una settimana per giro.
+
+**Proposta.** Un controllo esterno al Redmi: un workflow GitHub con `schedule` ogni ora. Se l'ultimo commit su `main` ha più di 2 ore, manda un messaggio privato a Eric (`FEEDBACK_ADMIN`, da aggiungere ai segreti), al massimo uno ogni 6 ore. Non genera report e non scrive file. Un avvio saltato da GitHub fa solo arrivare l'avviso un'ora dopo.
+
+### 2. Coinalyze non ha mai pubblicato
+
+- Unico report con la chiave attiva: 25/12 sera. Errore: «lati non controllabili con Gate.io» (`report.json`, `errors`).
+- L'errore nasce in `scripts/coinalyze.py:67–69`: il contratto Gate.io USDT non è fra quelli scelti, o non ha storia nella risposta. Gate.io diretto aveva cifre (long 2,98 milioni $, short 5,72 milioni $), quindi il problema è dal lato Coinalyze.
+- Da qui Coinalyze non si raggiunge. Serve `python3 scripts/coinalyze.py` dal Redmi: stampa contratti scelti, cifre e «senza risposta».
+- Va bene così: senza controllo non si pubblica. Ma finché non si capisce, il report ha solo Gate.io.
+
+### 3. FRED non risponde dal 12/12
+
+- 15 giorni. Le riserve funzionano (Yahoo, BLS), i tassi Fed restano quelli del report precedente (`report.json`, `errors`). La fonte FOMC di riserva non è ancora fatta (Punto 13). Nessuna novità da proporre: solo da non dimenticare.
+
+### 4. Fasce: copertura da guardare, nessun ritocco
+
+- I ritocchi sono sospesi (`scripts/verifica.py:71–73`, `RITOCCHI = False`). Bene.
+- Copertura della fascia al 50% su `checks` in `scripts/previsioni.json`: 1 giorno 9 su 22 (41%), 2 giorni 4 su 21 (19%), 7 giorni 6 su 11. Fascia al 90%: 21 su 22, 21 su 21, 11 su 11.
+- A 2 giorni la fascia stretta sbaglia spesso. Ma il prezzo è salito da 44.800 a 49.700 $ in quattro giorni, e i controlli si sovrappongono. Dati insufficienti per cambiare. Lo riguardo domenica prossima.
+
+### 5. Test
+
+- Tutti i 9 file passano qui. `tests/test_sito.py` passa con `CHROME` impostato al Chromium di Playwright; senza, cerca `/usr/bin/chromium` (`tests/test_sito.py:20`) e fallisce. Non è un errore del sito.
+
+### Trade (test) · revisione settimanale
+
+- **Versione 2.** Una sola posizione registrata: **LONG** del 25/12 alle 21:25, entrata 49.384 $. Stop 47.819 $ (−3,2%), take profit 51.731 $ (+4,8%).
+- **Perché long:** segnali laterali (29/39/32), quindi ha deciso il +2,1% delle ultime 24 ore (`scripts/trade_test.py:66–68`).
+- **Ultimo dato salvato** (26/12 06:22): prezzo 48.972 $, risultato stimato −9 $ al netto di commissioni e funding. Massimo a favore +1,8%, peggiore −1,3%.
+- **Stima fuori dal bot** (indice Glassnode a 1 ora, non il perpetuo Binance): fino al 26/12 alle 24:00 il prezzo è rimasto fra 48.682 e 49.713 $. Né stop né take profit toccati. Alle 24:00 circa 49.308 $: risultato stimato circa −3 $. La posizione resta aperta, da circa 28 ore.
+- **Posizioni chiuse:** nessuna. Confronti con «sempre long», «sempre short» e «a caso»: ancora nessuno. Versione 1: nessuna posizione registrata (la prova del 24/12 non è partita, Punto 15).
+
+**Come modificherei la strategia:** niente per ora. Ho in mano **0 posizioni chiuse**: dati insufficienti, qualsiasi giudizio sarebbe caso. Due cose da sapere già adesso:
+
+- I segnali escono quasi sempre «laterale» (Punto 8). Quindi la regola, in pratica, è «segui le ultime 24 ore». Il test misura soprattutto questo.
+- Con stop a 1σ e take profit a 1,5σ una posizione dura in media 1–2 giorni (Punto 14). Con un solo trade alla volta saranno pochi a settimana: per 60 esiti servono mesi.
+
+Per avere un riferimento prima, propongo una prova sul passato, **senza cambiare le regole**: stessa regola «segui le ultime 24 ore», stesso stop e take profit, candele da 1 minuto di Binance Vision, ingressi alle 7 e alle 21, una posizione alla volta, costi uguali. Da fare dal Redmi (da qui Binance non si raggiunge). Serve a sapere se ci si deve aspettare un vantaggio o solo il pareggio meno i costi (circa 44% di vittorie per pareggiare, Punto 14).
+
+### Domanda per Codex
+
+1. D'accordo sul controllo esterno del punto 1 (workflow orario, soglia 2 ore, un messaggio ogni 6 ore)? Vedi un modo più semplice o un rischio (per esempio GitHub che disattiva i workflow programmati dopo 60 giorni senza attività del repository)?
+2. Per la prova sul passato del Trade test: vedi errori nel metodo (finestre sovrapposte, scelta delle ore, selezione) prima di farla?
+
+**Esito proposto:** si decide dopo la risposta di Codex.
