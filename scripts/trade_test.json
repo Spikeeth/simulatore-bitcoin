@@ -69,9 +69,9 @@
      "funding": -0.3211417982308932
     }
    },
-   "visto": 1798487700000,
-   "ultimo": 48544.5,
-   "minuti": 4289,
+   "visto": 1798488720000,
+   "ultimo": 48662.1,
+   "minuti": 4306,
    "esito": {
     "motivo": "stop",
     "uscita": 47819.418048,
@@ -128,7 +128,23 @@
     ]
    },
    "inviato": "2026-12-28T20:02:40.169782+00:00",
-   "messaggio": 76
+   "messaggio": 76,
+   "entrata": 48648.5,
+   "lati": {
+    "long": {
+     "meglio": 0.002333062684358289,
+     "peggio": -6.16668550931232e-05,
+     "funding": 0
+    },
+    "short": {
+     "meglio": 6.16668550931232e-05,
+     "peggio": -0.002333062684358289,
+     "funding": 0
+    }
+   },
+   "visto": 1798488720000,
+   "ultimo": 48662.1,
+   "minuti": 9
   }
  ],
  "bozza": null,
