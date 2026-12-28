@@ -49,18 +49,41 @@
    "lati": {
     "long": {
      "meglio": 0.021974773154813443,
-     "peggio": -0.03112552876544783,
-     "funding": 0.25800486190144173
+     "peggio": -0.03128347497868744,
+     "funding": 0.25800486190144173,
+     "chiuso": {
+      "motivo": "stop",
+      "uscita": 47819.418048,
+      "ambiguo": false,
+      "alle": 1798442220000,
+      "lordo": -31.68,
+      "commissioni": 0.98,
+      "funding": 0.26,
+      "netto": -32.92,
+      "minuti": 3531
+     }
     },
     "short": {
-     "meglio": 0.03112552876544783,
+     "meglio": 0.03387946273988074,
      "peggio": -0.021974773154813443,
      "funding": -0.25800486190144173
     }
    },
-   "visto": 1798441920000,
-   "ultimo": 48010.6,
-   "minuti": 3526
+   "visto": 1798442520000,
+   "ultimo": 47842.5,
+   "minuti": 3536,
+   "esito": {
+    "motivo": "stop",
+    "uscita": 47819.418048,
+    "ambiguo": false,
+    "alle": 1798442220000,
+    "lordo": -31.68,
+    "commissioni": 0.98,
+    "funding": 0.26,
+    "netto": -32.92,
+    "minuti": 3531,
+    "perche": "Dopo 2 giorni il prezzo è andato contro; prima era arrivato a +2,2% a favore."
+   }
   }
  ],
  "bozza": null,
