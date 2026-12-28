@@ -69,9 +69,9 @@
      "funding": -0.3211417982308932
     }
    },
-   "visto": 1798487100000,
-   "ultimo": 48526.5,
-   "minuti": 4279,
+   "visto": 1798487700000,
+   "ultimo": 48544.5,
+   "minuti": 4289,
    "esito": {
     "motivo": "stop",
     "uscita": 47819.418048,
@@ -84,8 +84,55 @@
     "minuti": 3531,
     "perche": "Dopo 2 giorni il prezzo è andato contro; prima era arrivato a +2,2% a favore."
    }
+  },
+  {
+   "id": "2026-12-28 sera v2",
+   "versione": 2,
+   "turno": "sera",
+   "at": "2026-12-28T20:02:00+00:00",
+   "lato": "short",
+   "perche": "decidono i segnali pesati, che dicono ribasso (prezzo, calo maggiore degli ultimi 30 giorni, titoli di stato a 10 anni). In senso contrario: gli ETF, con entrate per 282 milioni $ nell’ultima seduta",
+   "base": 48629.89,
+   "stop": 0.03239,
+   "target": 0.04859,
+   "dati": {
+    "direzione": "ribasso",
+    "quote": [
+     31,
+     38,
+     31
+    ],
+    "segnali": {
+     "Bitcoin: Prezzo": -1,
+     "Bitcoin: Calo maggiore degli ultimi 30 giorni": -1,
+     "On-chain: Prezzo diviso media": 1,
+     "Borsa americana: Titoli di Stato a 10 anni": -1,
+     "Economia: Inflazione USA": -1,
+     "Umore e liquidità: Indice paura e avidità": 1
+    },
+    "etf": 281710395.5,
+    "funding": 1.25e-05,
+    "eventi": [
+     {
+      "at": "2027-01-08T14:30:00Z",
+      "why": "i dati americani sul lavoro"
+     },
+     {
+      "at": "2027-01-13T14:30:00Z",
+      "why": "il dato sull’inflazione americana"
+     },
+     {
+      "at": "2027-01-27T20:00:00Z",
+      "why": "la decisione della Fed"
+     }
+    ]
+   },
+   "inviato": "2026-12-28T20:02:40.169782+00:00",
+   "messaggio": 76
   }
  ],
  "bozza": null,
- "detti": []
+ "detti": [
+  "2026-12-25 sera v2"
+ ]
 }
