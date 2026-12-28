@@ -69,9 +69,9 @@
      "funding": -0.3211417982308932
     }
    },
-   "visto": 1798493580000,
-   "ultimo": 48758.5,
-   "minuti": 4387,
+   "visto": 1798494180000,
+   "ultimo": 48758.8,
+   "minuti": 4397,
    "esito": {
     "motivo": "stop",
     "uscita": 47819.418048,
@@ -142,9 +142,9 @@
      "funding": 0
     }
    },
-   "visto": 1798493580000,
-   "ultimo": 48758.5,
-   "minuti": 90
+   "visto": 1798494180000,
+   "ultimo": 48758.8,
+   "minuti": 100
   }
  ],
  "bozza": null,
