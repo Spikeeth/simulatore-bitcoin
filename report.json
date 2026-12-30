@@ -1,16 +1,12 @@
 {
- "updated": "2026-12-29T19:59:00Z",
- "price": 47853,
- "realized": 49330,
+ "updated": "2026-12-30T05:54:00Z",
+ "price": 48641,
+ "realized": 49303,
  "worstDay": {
   "pct": 20.5,
   "date": "2026-12-04"
  },
  "series": [
-  [
-   "2026-10-27",
-   80910
-  ],
   [
    "2026-10-28",
    81344
@@ -261,24 +257,28 @@
   ],
   [
    "2026-12-29",
-   47853
+   48075
+  ],
+  [
+   "2026-12-30",
+   48641
   ]
  ],
- "headline": "Bitcoin a 47.853 $ al momento del report",
- "summary": "Prezzo realizzato 49.330 $. Scostamento di Bitcoin −3,0%. Il prezzo realizzato stima il valore medio a cui i bitcoin si sono mossi per l’ultima volta.",
+ "headline": "Bitcoin a 48.641 $ al momento del report",
+ "summary": "Prezzo realizzato 49.303 $. Scostamento di Bitcoin −1,3%. Il prezzo realizzato stima il valore medio a cui i bitcoin si sono mossi per l’ultima volta.",
  "groups": [
   {
    "name": "Bitcoin",
    "rows": [
     [
      "Prezzo",
-     "47.853 $",
-     "−1,5% in 24 ore. Poco mosso rispetto a ieri.",
+     "48.641 $",
+     "−0,8% in 24 ore. Poco mosso rispetto a ieri.",
      "neutral"
     ],
     [
      "Dalla massima chiusura giornaliera",
-     "−62%",
+     "−61%",
      "124.824 $, 6 ottobre 2025. Dice quanto è lontano il record, non dove andrà.",
      "neutral"
     ],
@@ -295,7 +295,7 @@
      "down"
     ]
    ],
-   "at": "2026-12-29T19:59:00Z",
+   "at": "2026-12-30T05:54:00Z",
    "fast": true
   },
   {
@@ -303,24 +303,24 @@
    "rows": [
     [
      "Prezzo medio del mercato",
-     "49.330 $",
+     "49.303 $",
      "Quanto hanno pagato in media, tutti insieme, i possessori di Bitcoin. Il prezzo è sotto: in passato, nel lungo periodo, è stata spesso una buona zona per comprare.",
      "neutral"
     ],
     [
      "Prezzo diviso media",
-     "0,97",
+     "0,99",
      "Sotto 1 il mercato è in perdita e di solito c’è paura. Sopra 2,5 in passato c’era euforia, spesso vicino ai massimi.",
      "up"
     ],
     [
      "Giorni di fila sotto la media",
-     "3",
+     "4",
      "Da quanti giorni il prezzo resta sotto la media pagata dal mercato. Non indica una direzione.",
      "neutral"
     ]
    ],
-   "at": "2026-12-28",
+   "at": "2026-12-29",
    "fast": false
   },
   {
@@ -328,7 +328,7 @@
    "rows": [
     [
      "Posizioni aperte su Hyperliquid",
-     "55.029 BTC",
+     "54.127 BTC",
      "Sono le scommesse aperte con la leva. La variazione mensile comparirà dopo 30 giorni di dati.",
      "neutral"
     ],
@@ -339,7 +339,7 @@
      "neutral"
     ]
    ],
-   "at": "2026-12-29T19:59:00Z",
+   "at": "2026-12-30T05:54:00Z",
    "fast": true
   },
   {
@@ -347,24 +347,24 @@
    "rows": [
     [
      "S&P 500",
-     "7.419",
-     "−0,2% nell’ultima seduta. Bitcoin spesso segue la Borsa americana.",
+     "7.393",
+     "−0,3% nell’ultima seduta. Bitcoin spesso segue la Borsa americana.",
      "neutral"
     ],
     [
      "Nasdaq",
-     "25.091",
-     "−0,4% nell’ultima seduta: sono i titoli tecnologici, i più vicini a Bitcoin.",
+     "24.936",
+     "−0,6% nell’ultima seduta: sono i titoli tecnologici, i più vicini a Bitcoin.",
      "neutral"
     ],
     [
      "Titoli di Stato a 10 anni",
-     "5,04%",
-     "Rendimento, +0,11 punti in tre settimane. Se sale, le obbligazioni attirano soldi che altrimenti andrebbero su Bitcoin.",
+     "5,06%",
+     "Rendimento, +0,14 punti in tre settimane. Se sale, le obbligazioni attirano soldi che altrimenti andrebbero su Bitcoin.",
      "down"
     ]
    ],
-   "at": "2026-12-28",
+   "at": "2026-12-29",
    "fast": false
   },
   {
@@ -389,7 +389,7 @@
      "neutral"
     ]
    ],
-   "at": "2026-12-29",
+   "at": "2026-12-30",
    "fast": false
   },
   {
@@ -397,18 +397,18 @@
    "rows": [
     [
      "Indice paura e avidità",
-     "12 su 100",
+     "10 su 100",
      "Misura l’umore del mercato. Paura forte: in passato spesso un buon momento per chi compra con calma.",
      "up"
     ],
     [
      "Stablecoin in circolazione",
      "279 miliardi $",
-     "−0,7% in un mese. Sono dollari digitali pronti a comprare crypto: quasi fermi.",
+     "−0,6% in un mese. Sono dollari digitali pronti a comprare crypto: quasi fermi.",
      "neutral"
     ]
    ],
-   "at": "2026-12-29",
+   "at": "2026-12-30",
    "fast": false
   },
   {
@@ -439,7 +439,7 @@
  ],
  "levels": [
   {
-   "price": 44400,
+   "price": 44350,
    "ratio": 0.9,
    "why": "10% sotto la media del mercato",
    "after": [
@@ -452,7 +452,7 @@
    "low": -39
   },
   {
-   "price": 41950,
+   "price": 41900,
    "ratio": 0.85,
    "why": "15% sotto la media del mercato",
    "after": [
@@ -485,7 +485,7 @@
    "low": -22
   },
   {
-   "price": 34050,
+   "price": 34000,
    "ratio": 0.69,
    "why": "31% sotto la media, dove si fermò il ribasso del 2018",
    "after": [
@@ -498,7 +498,6 @@
  "dailyAt": "07:00",
  "auto": true,
  "drops": [
-  3.6,
   0.6,
   1.5,
   13.7,
@@ -527,7 +526,8 @@
   2.4,
   0.9,
   3.3,
-  2.6
+  2.6,
+  0.8
  ],
  "extra": [
   {
@@ -545,6 +545,7 @@
  ],
  "errors": [
   "Coinalyze: lati non controllabili con Gate.io: cifre non pubblicate",
+  "Fonti escluse dai segnali per ritardo — ETF americani",
   "FRED non risponde (TimeoutError): Borsa e titoli di Stato presi da Yahoo Finance",
   "Forza del dollaro (FRED) non letta: RuntimeError: FRED non risponde",
   "FRED non risponde (RuntimeError): inflazione dal BLS, tassi Fed dal report precedente"
@@ -552,7 +553,7 @@
  "funding": {
   "now": 1.25e-05,
   "avg": 6.615673230593607e-06,
-  "worst": 1.1161224861111112e-05,
+  "worst": 1.1159580694444444e-05,
   "hours": 8760
  },
  "eurusd": {
@@ -561,20 +562,6 @@
   "source": "BCE"
  },
  "spot4h": [
-  [
-   1784188800000,
-   64238.0,
-   64380.0,
-   63888.0,
-   64256.53
-  ],
-  [
-   1784203200000,
-   64256.52,
-   64896.0,
-   63838.28,
-   64704.73
-  ],
   [
    1784217600000,
    64704.73,
@@ -7553,6 +7540,20 @@
    48362.32,
    47735.6,
    47849.36
+  ],
+  [
+   1798574400000,
+   47849.37,
+   48277.94,
+   47830.15,
+   48074.98
+  ],
+  [
+   1798588800000,
+   48074.97,
+   48451.93,
+   47864.64,
+   47896.45
   ]
  ],
  "etf": {
@@ -7563,339 +7564,321 @@
   "fonte": "TFTC, dati SoSoValue"
  },
  "gate": {
-  "long_liq": 1543958,
-  "short_liq": 1349239,
-  "lsr": 1.396
+  "long_liq": 2724977,
+  "short_liq": 412904,
+  "lsr": 1.455
  },
  "liqmap": {
-  "at": "2026-12-29T20:06:00Z",
-  "price": 47853,
-  "accounts": 1647,
-  "positions": 328,
-  "seen_btc": 32461.3,
-  "oi_btc": 55029.2,
-  "coverage": 0.295,
+  "at": "2026-12-30T06:01:00Z",
+  "price": 48641,
+  "accounts": 1651,
+  "positions": 307,
+  "seen_btc": 32023.8,
+  "oi_btc": 54126.9,
+  "coverage": 0.296,
   "levels": [
    [
-    33736,
-    34215,
-    1479.59,
-    0.0
-   ],
-   [
-    34215,
-    34693,
-    650.75,
-    0.0
-   ],
-   [
-    34693,
-    35172,
+    33805,
+    34292,
     82.18,
     0.0
    ],
    [
-    35650,
-    36129,
-    522.29,
+    34292,
+    34778,
+    753.16,
     0.0
    ],
    [
-    36129,
-    36608,
-    13.31,
+    35751,
+    36238,
+    504.77,
     0.0
    ],
    [
-    37086,
-    37565,
-    120.0,
+    37210,
+    37697,
+    33.7,
     0.0
    ],
    [
-    37565,
-    38043,
-    174.36,
+    37697,
+    38183,
+    744.61,
     0.0
    ],
    [
-    38043,
-    38522,
-    48.8,
+    38183,
+    38670,
+    1206.11,
     0.0
    ],
    [
-    38522,
-    39000,
-    2727.15,
+    38670,
+    39156,
+    942.84,
     0.0
    ],
    [
-    39000,
-    39479,
-    5.0,
+    39642,
+    40129,
+    20.0,
     0.0
    ],
    [
-    39957,
-    40436,
-    50.33,
+    40129,
+    40615,
+    204.91,
     0.0
    ],
    [
-    40436,
-    40914,
-    135.0,
+    41102,
+    41588,
+    335.0,
     0.0
    ],
    [
-    40914,
-    41393,
-    319.41,
+    41588,
+    42074,
+    20.51,
     0.0
    ],
    [
-    41393,
-    41871,
-    78.74,
+    42074,
+    42561,
+    23.52,
     0.0
    ],
    [
-    42350,
-    42828,
-    36.59,
+    42561,
+    43047,
+    13.02,
     0.0
    ],
    [
-    42828,
-    43307,
-    77.46,
+    43047,
+    43534,
+    74.82,
     0.0
    ],
    [
-    43307,
-    43785,
-    2.12,
+    44020,
+    44507,
+    1387.48,
     0.0
    ],
    [
-    43785,
-    44264,
-    1511.36,
+    44507,
+    44993,
+    903.09,
     0.0
    ],
    [
-    44264,
-    44743,
-    940.48,
+    44993,
+    45479,
+    67.5,
     0.0
    ],
    [
-    44743,
-    45221,
-    10.73,
+    45479,
+    45966,
+    944.79,
     0.0
    ],
    [
-    45221,
-    45700,
-    222.5,
+    45966,
+    46452,
+    66.36,
     0.0
    ],
    [
-    45700,
-    46178,
-    1209.71,
+    46452,
+    46939,
+    847.0,
     0.0
    ],
    [
-    46178,
-    46657,
-    865.11,
+    46939,
+    47425,
+    154.58,
     0.0
    ],
    [
-    46657,
-    47135,
-    52.27,
+    47425,
+    47911,
+    181.0,
     0.0
    ],
    [
-    47135,
-    47614,
-    181.08,
+    47911,
+    48398,
+    27.24,
     0.0
    ],
    [
-    47614,
-    48092,
-    9.91,
-    0.0
-   ],
-   [
-    48092,
-    48571,
+    48398,
+    48884,
     0.0,
-    291.68
+    111.68
    ],
    [
-    48571,
-    49049,
+    48884,
+    49371,
     0.0,
-    39.51
+    119.42
    ],
    [
-    49049,
-    49528,
+    49371,
+    49857,
     0.0,
-    148.75
+    3.18
    ],
    [
-    49528,
-    50006,
+    49857,
+    50343,
     0.0,
-    65.81
+    262.2
    ],
    [
-    50006,
-    50485,
+    50343,
+    50830,
     0.0,
-    366.95
+    68.93
    ],
    [
-    50485,
-    50963,
+    50830,
+    51316,
     0.0,
-    41.89
+    26.0
    ],
    [
-    50963,
-    51442,
+    51316,
+    51803,
     0.0,
-    40.69
+    18.4
    ],
    [
-    51921,
-    52399,
+    51803,
+    52289,
     0.0,
-    296.92
+    77.12
    ],
    [
-    52399,
-    52878,
+    52289,
+    52775,
     0.0,
-    29.26
+    299.92
    ],
    [
-    52878,
-    53356,
+    52775,
+    53262,
     0.0,
     72.01
    ],
    [
-    53835,
-    54313,
+    53748,
+    54235,
     0.0,
-    433.09
+    402.99
    ],
    [
-    54313,
-    54792,
+    54235,
+    54721,
     0.0,
-    322.29
+    54.06
    ],
    [
-    54792,
-    55270,
+    54721,
+    55208,
     0.0,
-    2253.67
+    34.13
    ],
    [
-    55270,
-    55749,
+    55208,
+    55694,
     0.0,
     1107.83
    ],
    [
-    55749,
-    56227,
+    55694,
+    56180,
     0.0,
     238.32
    ],
    [
-    56706,
-    57184,
+    56180,
+    56667,
     0.0,
-    37.95
+    2941.18
    ],
    [
-    57184,
-    57663,
+    56667,
+    57153,
     0.0,
-    14.21
+    15.37
    ],
    [
-    57663,
-    58141,
+    57640,
+    58126,
     0.0,
-    441.16
+    421.16
    ],
    [
-    58620,
-    59098,
+    58612,
+    59099,
     0.0,
-    297.94
+    1.59
    ],
    [
-    59098,
-    59577,
+    59099,
+    59585,
     0.0,
-    179.43
+    149.43
    ],
    [
-    60056,
-    60534,
+    60072,
+    60558,
     0.0,
     572.19
    ],
    [
-    60534,
-    61013,
+    60558,
+    61044,
     0.0,
-    259.6
+    400.37
    ],
    [
-    61970,
-    62448,
+    62017,
+    62504,
     0.0,
-    30.02
+    446.28
    ]
   ],
-  "longBelow": 11516.3,
-  "shortAbove": 7581.2,
+  "longBelow": 9538.2,
+  "shortAbove": 7732.1,
   "bigLong": [
-   43785,
-   44264,
-   1511.36,
+   44020,
+   44507,
+   1387.48,
    0.0
   ],
   "bigShort": [
-   50006,
-   50485,
+   52289,
+   52775,
    0.0,
-   366.95
+   299.92
   ],
   "nearLong": [
-   47135,
-   47614,
-   181.08,
+   47425,
+   47911,
+   181.0,
    0.0
   ],
   "nearShort": [
-   48092,
-   48571,
+   48398,
+   48884,
    0.0,
-   291.68
+   111.68
   ]
  },
  "verifica": {
@@ -7919,69 +7902,69 @@
     "giorni_halving": 981
    },
    "misure": {
-    "vol7_30": 0.6844580294533333,
-    "implicita_realizzata": 0.6614073840940355,
-    "canale20": 0.6296588946660397
+    "vol7_30": 0.45539970872673696,
+    "implicita_realizzata": 0.6468982710826872,
+    "canale20": 0.7549026065911327
    },
    "prove": {
     "fissa": {
      "soglia": 0.01,
      "modello": [
-      0.307,
-      0.3735,
-      0.3195
+      0.30225,
+      0.37875,
+      0.319
      ],
      "storico": [
       0.25205479452054796,
-      0.4547945205479452,
-      0.29315068493150687
+      0.4520547945205479,
+      0.2958904109589041
      ]
     },
     "dinamica": {
-     "soglia": 0.01438727045015447,
+     "soglia": 0.01441867248299597,
      "modello": [
-      0.24575,
-      0.49875,
-      0.2555
+      0.23625,
+      0.512,
+      0.25175
      ],
      "storico": [
       0.19452054794520549,
-      0.5589041095890411,
-      0.2465753424657534
+      0.5561643835616439,
+      0.2493150684931507
      ]
     },
     "dinamica_dvol": {
-     "soglia": 0.009515846912690085,
+     "soglia": 0.009327414300557607,
      "modello": [
-      0.31175,
-      0.3625,
-      0.32575
+      0.30625,
+      0.36725,
+      0.3265
      ],
      "storico": [
-      0.2547945205479452,
-      0.44931506849315067,
-      0.2958904109589041
+      0.2602739726027397,
+      0.4383561643835616,
+      0.3013698630136986
      ]
     }
    },
    "fasce": {
     "30": [
-     35249,
-     42339,
-     47417,
-     52980,
-     63350
+     35869,
+     43085,
+     48167,
+     53755,
+     63074
     ],
     "90": [
-     27573,
-     37678,
-     46164,
-     55967,
-     74690
+     28510,
+     38214,
+     46591,
+     56586,
+     75286
     ]
    }
   },
-  "prezzo_base": 47917.81,
+  "prezzo_base": 48695.45,
   "punteggi": {
    "fissa": {
     "n": 11,
@@ -8009,54 +7992,22 @@
    }
   },
   "quote": [
-   31,
-   37,
+   30,
+   38,
    32
   ],
   "precedente": {
-   "at": "2026-12-29T05:57:00+00:00",
-   "p0": 49040.31,
+   "at": "2026-12-29T20:06:00+00:00",
+   "p0": 47917.81,
    "fascia": [
-    46944,
-    48251,
-    48975,
-    49773,
-    51477
+    45729,
+    47149,
+    47887,
+    48642,
+    50282
    ]
   },
   "settimana": [
-   {
-    "at": "2026-12-22T06:00:00+00:00",
-    "fine": "2026-12-23T06:00:00+00:00",
-    "h": 1,
-    "actual": 47110.88,
-    "in50": false,
-    "in90": true,
-    "prevista": "ribasso",
-    "reale": "rialzo",
-    "minimo": 44640.09,
-    "massimo": 49588.0,
-    "estremi": false,
-    "segnali": {
-     "Bitcoin: Prezzo": false,
-     "Bitcoin: Calo maggiore degli ultimi 30 giorni": false,
-     "On-chain: Prezzo diviso media": true,
-     "Economia: Inflazione USA": false,
-     "Umore e liquidità: Indice paura e avidità": true
-    },
-    "fascia": [
-     42649,
-     43994,
-     44747,
-     45512,
-     47332
-    ],
-    "quote": [
-     30,
-     37,
-     33
-    ]
-   },
    {
     "at": "2026-12-22T20:05:00+00:00",
     "fine": "2026-12-23T20:05:00+00:00",
@@ -8342,6 +8293,32 @@
      38,
      31
     ]
+   },
+   {
+    "at": "2026-12-29T05:57:00+00:00",
+    "fine": "2026-12-30T05:57:00+00:00",
+    "h": 1,
+    "actual": 48675.85,
+    "in50": true,
+    "in90": true,
+    "prevista": "ribasso",
+    "reale": "laterale",
+    "minimo": 47703.3,
+    "massimo": 49069.6,
+    "estremi": true,
+    "segnali": {},
+    "fascia": [
+     46944,
+     48251,
+     48975,
+     49773,
+     51477
+    ],
+    "quote": [
+     31,
+     37,
+     32
+    ]
    }
   ],
   "k90": {
@@ -8358,19 +8335,19 @@
    "21": 0.82,
    "2": 1.0383333333333333
   },
-  "sig": 0.03172,
-  "dvol": 60.6,
+  "sig": 0.03109,
+  "dvol": 59.4,
   "volSrc": "Deribit",
   "stats": null,
   "byH": {
    "1": {
-    "n": 27,
-    "in50": 0.444,
-    "in90": 0.963
+    "n": 28,
+    "in50": 0.464,
+    "in90": 0.964
    },
    "2": {
-    "n": 25,
-    "in50": 0.2,
+    "n": 26,
+    "in50": 0.231,
     "in90": 1.0
    },
    "7": {
@@ -8379,182 +8356,184 @@
     "in90": 1.0
    },
    "14": {
-    "n": 5,
-    "in50": 0.8,
+    "n": 6,
+    "in50": 0.667,
     "in90": 1.0
    }
   },
   "review": [
-   "Nella giornata il prezzo è andato da 49.282 $ a 49.024 $ (−0,5%), con un massimo di 49.442 $ e un minimo di 47.676 $: escursione del 3,7%.",
-   "Posizioni aperte su Hyperliquid: da 51.718 a 55.029 BTC (+6,4%). Sono entrate molte posizioni nuove con la leva: scommesse al ribasso.",
+   "Nella giornata il prezzo è andato da 49.024 $ a 48.075 $ (−1,9%), con un massimo di 49.300 $ e un minimo di 47.736 $: escursione del 3,3%.",
+   "Posizioni aperte su Hyperliquid: da 55.029 a 54.127 BTC (−1,6%).",
    "Funding all’ora: da 0,0013% a 0,0013%.",
-   "Liquidazioni nelle ultime 24 ore su Gate.io: 1,5 milioni $ di long e 1,3 milioni $ di short.",
-   "Conti long ogni conto short (Gate.io): ieri 1,34, oggi 1,40."
+   "Liquidazioni nelle ultime 24 ore su Gate.io: 2,7 milioni $ di long e 413 mila $ di short: hanno pagato soprattutto i long.",
+   "Conti long ogni conto short (Gate.io): ieri 1,40, oggi 1,46.",
+   "Ieri il gruppo più grande di long da liquidare su Hyperliquid era fra 43.785 $ e 44.264 $ (1.511 BTC fra i conti letti): il prezzo non ci è arrivato.",
+   "Ieri il gruppo più grande di short da liquidare su Hyperliquid era fra 50.006 $ e 50.485 $ (367 BTC fra i conti letti): il prezzo non ci è arrivato."
   ],
   "band": [
    [
-    47918,
-    47918,
-    47918,
-    47918,
-    47918
+    48695,
+    48695,
+    48695,
+    48695,
+    48695
    ],
    [
-    45729,
-    47149,
-    47887,
-    48642,
-    50282
+    46567,
+    47944,
+    48658,
+    49397,
+    50950
    ],
    [
-    44709,
-    46851,
-    47871,
-    48888,
-    51178
+    45497,
+    47608,
+    48648,
+    49722,
+    51820
    ],
    [
-    43966,
-    46528,
-    47836,
-    49189,
-    52188
+    44787,
+    47305,
+    48670,
+    49965,
+    52593
    ],
    [
-    43495,
-    46249,
-    47820,
-    49459,
-    52771
+    44213,
+    46971,
+    48675,
+    50306,
+    53406
    ],
    [
-    42823,
-    46098,
-    47849,
-    49605,
-    53518
+    43773,
+    46865,
+    48634,
+    50407,
+    53923
    ],
    [
-    42366,
-    45903,
-    47790,
-    49763,
-    53997
+    43359,
+    46750,
+    48654,
+    50581,
+    54548
    ],
    [
-    41802,
-    45767,
-    47702,
-    49921,
-    54282
+    42863,
+    46678,
+    48641,
+    50759,
+    55021
    ],
    [
-    41330,
-    45555,
-    47701,
-    50080,
-    54900
+    42077,
+    46444,
+    48649,
+    50880,
+    55628
    ],
    [
-    41066,
-    45396,
-    47715,
-    50202,
-    55561
+    41754,
+    46344,
+    48624,
+    51016,
+    56225
    ],
    [
-    40343,
-    45145,
-    47683,
-    50355,
-    56475
+    41104,
+    46103,
+    48552,
+    51191,
+    56666
    ],
    [
-    39851,
-    45083,
-    47624,
-    50489,
-    56553
+    40623,
+    45993,
+    48513,
+    51359,
+    57220
    ],
    [
-    39638,
-    45039,
-    47637,
-    50535,
-    57594
+    40199,
+    45681,
+    48442,
+    51439,
+    57888
    ],
    [
-    39296,
-    44804,
-    47628,
-    50704,
-    58226
+    39814,
+    45605,
+    48439,
+    51634,
+    58594
    ],
    [
-    38716,
-    44633,
-    47594,
-    50680,
-    58598
+    39244,
+    45514,
+    48335,
+    51620,
+    59412
    ],
    [
-    38196,
-    44623,
-    47533,
-    50780,
-    59166
+    38744,
+    45412,
+    48414,
+    51663,
+    60096
    ],
    [
-    37548,
-    44587,
-    47483,
-    50855,
-    59832
+    38243,
+    45250,
+    48400,
+    51749,
+    60800
    ],
    [
-    37173,
-    44463,
-    47517,
-    50922,
-    60357
+    37608,
+    45154,
+    48392,
+    51796,
+    61632
    ],
    [
-    36548,
-    44276,
-    47417,
-    50911,
-    61060
+    37087,
+    45089,
+    48422,
+    51897,
+    62281
    ],
    [
-    36141,
-    44190,
-    47405,
-    50992,
-    61654
+    36514,
+    44986,
+    48426,
+    51867,
+    62966
    ],
    [
-    35820,
-    44076,
-    47236,
-    51019,
-    62525
+    36001,
+    44945,
+    48375,
+    52014,
+    63418
    ],
    [
-    34902,
-    43890,
-    47235,
-    51058,
-    63114
+    35419,
+    44813,
+    48352,
+    52019,
+    64610
    ]
   ],
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "ultime": {
    "2": {
-    "at": "2026-12-27T19:56:00+00:00",
-    "fine": "2026-12-29T19:56:00+00:00",
+    "at": "2026-12-28T06:01:00+00:00",
+    "fine": "2026-12-30T06:01:00+00:00",
     "h": 2,
-    "actual": 47852.26,
-    "in50": false,
+    "actual": 48695.45,
+    "in50": true,
     "in90": true
    },
    "7": {
@@ -8566,44 +8545,37 @@
     "in90": true
    },
    "14": {
-    "at": "2026-12-15T19:58:00+00:00",
-    "fine": "2026-12-29T19:58:00+00:00",
+    "at": "2026-12-16T06:01:00+00:00",
+    "fine": "2026-12-30T06:01:00+00:00",
     "h": 14,
-    "actual": 47848.57,
-    "in50": true,
+    "actual": 48695.45,
+    "in50": false,
     "in90": true
    },
    "1": {
-    "at": "2026-12-28T20:02:00+00:00",
-    "fine": "2026-12-29T20:02:00+00:00",
+    "at": "2026-12-29T05:57:00+00:00",
+    "fine": "2026-12-30T05:57:00+00:00",
     "h": 1,
-    "actual": 47860.02,
+    "actual": 48675.85,
     "in50": true,
     "in90": true,
     "prevista": "ribasso",
-    "reale": "ribasso",
-    "minimo": 47735.6,
-    "massimo": 49299.99,
+    "reale": "laterale",
+    "minimo": 47703.3,
+    "massimo": 49069.6,
     "estremi": true,
-    "segnali": {
-     "Bitcoin: Prezzo": true,
-     "Bitcoin: Calo maggiore degli ultimi 30 giorni": true,
-     "On-chain: Prezzo diviso media": false,
-     "Borsa americana: Titoli di Stato a 10 anni": true,
-     "Economia: Inflazione USA": true,
-     "Umore e liquidità: Indice paura e avidità": false
-    },
+    "segnali": {},
     "fascia": [
-     46363,
-     47841,
-     48623,
-     49353,
-     51080
+     46944,
+     48251,
+     48975,
+     49773,
+     51477
     ],
     "quote": [
      31,
-     38,
-     31
+     37,
+     32
     ]
    }
   },
@@ -8617,12 +8589,14 @@
    "Umore e liquidità: Indice paura e avidità": 1
   },
   "scossone": {
-   "livello": "normale",
-   "percentuale": 19,
+   "livello": "basso",
+   "percentuale": 14,
    "solito": 19,
-   "casi": 906
+   "casi": 603
   },
-  "vecchie": [],
-  "at": "2026-12-29T20:06:00+00:00"
+  "vecchie": [
+   "ETF americani"
+  ],
+  "at": "2026-12-30T06:01:00+00:00"
  }
 }
