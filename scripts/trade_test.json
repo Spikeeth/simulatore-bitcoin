@@ -200,10 +200,55 @@
     "sempre short": -32.91,
     "a caso": 47.07
    }
+  },
+  {
+   "id": "2026-12-31 mattina v2",
+   "versione": 2,
+   "turno": "mattina",
+   "at": "2026-12-31T05:58:00+00:00",
+   "lato": "short",
+   "perche": "decidono i segnali pesati, che dicono ribasso (calo maggiore degli ultimi 30 giorni, titoli di stato a 10 anni, inflazione usa). In senso contrario: il prezzo in 24 ore (+5,4%)",
+   "base": 51309.41,
+   "stop": 0.03077,
+   "target": 0.04616,
+   "dati": {
+    "direzione": "ribasso",
+    "quote": [
+     30,
+     39,
+     31
+    ],
+    "segnali": {
+     "Bitcoin: Prezzo": 1,
+     "Bitcoin: Calo maggiore degli ultimi 30 giorni": -1,
+     "Borsa americana: Titoli di Stato a 10 anni": -1,
+     "Economia: Inflazione USA": -1,
+     "Umore e liquidità: Indice paura e avidità": 1
+    },
+    "etf": -12616620.924999999,
+    "funding": 1.25e-05,
+    "eventi": [
+     {
+      "at": "2027-01-08T14:30:00Z",
+      "why": "i dati americani sul lavoro"
+     },
+     {
+      "at": "2027-01-13T14:30:00Z",
+      "why": "il dato sull’inflazione americana"
+     },
+     {
+      "at": "2027-01-27T20:00:00Z",
+      "why": "la decisione della Fed"
+     }
+    ]
+   },
+   "inviato": "2026-12-31T05:58:56.566511+00:00",
+   "messaggio": 84
   }
  ],
  "bozza": null,
  "detti": [
-  "2026-12-25 sera v2"
+  "2026-12-25 sera v2",
+  "2026-12-28 sera v2"
  ]
 }
