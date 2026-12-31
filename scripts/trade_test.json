@@ -69,9 +69,9 @@
      "funding": -0.8082358507394811
     }
    },
-   "visto": 1798675920000,
-   "ultimo": 50010.8,
-   "minuti": 7426,
+   "visto": 1798676520000,
+   "ultimo": 50257.1,
+   "minuti": 7436,
    "esito": {
     "motivo": "stop",
     "uscita": 47819.418048,
@@ -132,19 +132,42 @@
    "entrata": 48648.5,
    "lati": {
     "long": {
-     "meglio": 0.03127537334141861,
+     "meglio": 0.03461155020195905,
      "peggio": -0.020195895043012668,
      "funding": 0.49445725931280204
     },
     "short": {
      "meglio": 0.020195895043012668,
      "peggio": -0.03127537334141861,
-     "funding": -0.49445725931280204
+     "funding": -0.49445725931280204,
+     "chiuso": {
+      "motivo": "stop",
+      "uscita": 50224.224915,
+      "ambiguo": false,
+      "alle": 1798676400000,
+      "lordo": -32.39,
+      "commissioni": 1.02,
+      "funding": -0.49,
+      "netto": -32.91,
+      "minuti": 3137
+     }
     }
    },
-   "visto": 1798675920000,
-   "ultimo": 50010.8,
-   "minuti": 3129
+   "visto": 1798676520000,
+   "ultimo": 50257.1,
+   "minuti": 3139,
+   "esito": {
+    "motivo": "stop",
+    "uscita": 50224.224915,
+    "ambiguo": false,
+    "alle": 1798676400000,
+    "lordo": -32.39,
+    "commissioni": 1.02,
+    "funding": -0.49,
+    "netto": -32.91,
+    "minuti": 3137,
+    "perche": "Dopo 2 giorni il prezzo è andato contro; prima era arrivato a +2,0% a favore."
+   }
   }
  ],
  "bozza": null,
