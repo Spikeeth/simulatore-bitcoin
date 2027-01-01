@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from genera_report import get, telegram, controllato, usd, it, EVENTS, REPORT  # stesse funzioni del report
+from genera_report import get, telegram, controllato, scrivi, usd, it, EVENTS, REPORT  # stesse funzioni del report
 from problemi import esito, non_letti  # ogni fonte che non si legge va detta, mai in silenzio
 
 ROME = ZoneInfo('Europe/Rome')
@@ -49,7 +49,10 @@ def controlla(st, now):
     ctx['P'] = P
     for tipo, (h, l, o, c), soglia, quando in (('prezzo15', (h15, l15, o15, c15), SOGLIE['prezzo15'], '15 minuti'), ('prezzo60', (h60, l60, o60, c60), SOGLIE['prezzo60'], 'un’ora')):
         if 100*(h/l-1) >= soglia:
-            ch = 100*(c/o-1); out.append(('prezzo', f"Bitcoin {'+' if ch > 0 else '−'}{it(abs(ch), 1)}% in {quando}", [f"Escursione {usd(l)} → {usd(h)} ({it(100*(h/l-1), 1)}%)."])); break
+            ch, esc = 100*(c/o-1), 100*(h/l-1)
+            # la soglia guarda l'escursione: se il prezzo è tornato indietro il titolo dice quella, non la differenza finale
+            titolo = f"Bitcoin {'+' if ch > 0 else '−'}{it(abs(ch), 1)}% in {quando}" if abs(ch) >= soglia else f"Bitcoin ha oscillato del {it(esc, 1)}% in {quando}"
+            out.append(('prezzo', titolo, [f"Escursione {usd(l)} → {usd(h)} ({it(100*(h/l-1), 1)}%)."])); break
     try:
         m, cx = get('https://api.hyperliquid.xyz/info', {'type': 'metaAndAssetCtxs'}); i = [a['name'] for a in m['universe']].index('BTC')
         oi, fund = float(cx[i]['openInterest']), float(cx[i]['funding']); ctx['fund'] = fund
@@ -136,7 +139,7 @@ def main(prova=False):
         if not prova: st['inviati'] = [x for x in st['inviati'] if now-datetime.fromisoformat(x['t']) < timedelta(days=7)] + [{'tipo': t, 't': now.isoformat(), 'd': oggi} for t, _, _ in nuovi]
         print('Allarme:', titolo)
     else: print(now.astimezone(ROME).strftime('%H:%M'), 'calmo')
-    if not prova: json.dump(st, open(STATO, 'w'))
+    if not prova: scrivi(STATO, st)  # scrittura atomica: col disco pieno resta lo stato di prima (pausa e tetto giornaliero)
 
 if __name__ == '__main__':
     if '--prova' not in sys.argv:
