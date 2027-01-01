@@ -40,6 +40,17 @@ def test_scadenze():
             arbitro.verifica(d, ora+timedelta(hours=ore), get)
         assert [x['h'] for x in d['checks']] == [1,2,7,14,21]
         assert d['checks'][0]['reale'] == 'rialzo'
+        esito = d['checks'][0]
+        assert esito['tipo'] == 'dato mancante' and 'Direzione assente' in esito['perche']
+        assert all('tipo' not in c for c in d['checks'][1:])
+        del esito['tipo'], esito['perche']
+        esito['prevista'] = 'ribasso'
+        arbitro.verifica(d, ora+timedelta(days=21), get)
+        assert esito['tipo'] == 'da verificare' and 'osservato rialzo' in esito['perche']
+        esito['perche'] = 'Annotazione manuale'
+        arbitro.verifica(d, ora+timedelta(days=21), get)
+        assert esito['perche'] == 'Annotazione manuale'
+        esito['prevista'] = p['direzione']
         r['verifica']['ultime'] = {str(c['h']):c for c in d['checks']}
         r['verifica']['scossone'] = dict(livello='alto', percentuale=28, solito=19, casi=290)
         for sera in (True, False):
