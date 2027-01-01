@@ -80,9 +80,37 @@ def candele(get, fine, minuti):
     return righe
 
 
+def annota_esito(esito, previsione):
+    """Descrive lo scarto osservato senza attribuire una causa al movimento."""
+    prevista = esito.get('prevista')
+    reale = esito.get('reale')
+    if not reale:
+        return
+    if not prevista:
+        tipo = 'dato mancante'
+        testo = 'Direzione assente al momento del report.'
+    elif prevista == reale:
+        tipo = 'giusta'
+        testo = f'Direzione confermata ({reale}).'
+    else:
+        tipo = 'da verificare'
+        testo = f'Previsto {prevista}, osservato {reale}.'
+    if previsione.get('p0') and esito.get('actual'):
+        variazione = 100 * (esito['actual'] / previsione['p0'] - 1)
+        testo += f' Variazione a 24 ore {variazione:+.2f}%.'
+    if previsione.get('vecchie'):
+        testo += ' Gruppi esclusi per dati scaduti: ' + ', '.join(previsione['vecchie']) + '.'
+    esito.setdefault('tipo', tipo)
+    esito.setdefault('perche', testo)
+
+
 def verifica(data, ora, get):
     fatti = {(c['at'], c['h']) for c in data['checks']}
     from strategia import pubblicata
+    pubblicate = {p['at']: p for p in data['items'] if pubblicata(p)}
+    for esito in data['checks']:
+        if esito['h'] == 1 and esito['at'] in pubblicate and ('tipo' not in esito or 'perche' not in esito):
+            annota_esito(esito, pubblicate[esito['at']])
     for p in data['items']:
         if not pubblicata(p):
             continue
@@ -104,6 +132,7 @@ def verifica(data, ora, get):
                     esito.update(prevista=p['direzione'], reale=reale, minimo=minimo, massimo=massimo,
                                  estremi=b[0] <= minimo and massimo <= b[4],
                                  segnali={k: (v > 0) == (ch > 0) for k,v in p['segnali'].items() if abs(ch)>1})
+                    annota_esito(esito, p)
                 data['checks'].append(esito)
             except Exception as errore:
                 print('Verifica rinviata', p['at'], h, type(errore).__name__)
