@@ -147,11 +147,36 @@ def test_coinalyze():
     assert (x['long_liq'], x['short_liq'], x['sedi']) == (1011, 2099, ['Binance', 'Gate.io'])  # barra in corso esclusa
     for barre in ([('g', 100, 10)], []):
         try:
-            coinalyze.leggi(dict(long_liq=10, short_liq=100), ora=3600*24+5, chiedi=chiedi(barre))
+            coinalyze.leggi(dict(long_liq=10, short_liq=100), ora=3600*24+5, chiedi=chiedi(barre), chiedi_okx=lambda u: {'data': [{'ctVal': '1', 'details': []}]})
         except ValueError:
             continue
         raise AssertionError('dati sbagliati accettati')
     assert 'Binance' in liquidazioni.fatte(x) and 'Solo Gate.io' in liquidazioni.fatte(None, dict(long_liq=1e6, short_liq=2e6))
+
+
+def test_coinalyze_okx():
+    """Gate.io assente su Coinalyze: decide OKX, e nel dubbio non si pubblica."""
+    import coinalyze
+    fine = 3600*48
+    sedi = [{'code': 'A', 'name': 'Binance'}, {'code': 'Y', 'name': 'Gate.io'}, {'code': 'O', 'name': 'OKX'}]
+    mercati = [dict(symbol=s, exchange=e, base_asset='BTC', quote_asset='USDT', is_perpetual=True)
+               for s, e in (('b', 'A'), ('g', 'Y'), ('o', 'O'))]
+    def prova(okx_l, okx_s, long_, short, ore=24):
+        barre = lambda l, s: [{'t': fine-3600*(i+1), 'l': l/24, 's': s/24} for i in range(24)]
+        storia = [{'symbol': 'b', 'history': barre(2400, 240)}, {'symbol': 'o', 'history': barre(okx_l, okx_s)}]
+        ordini = [{'ts': str((fine-3600*i-1800)*1000), 'posSide': p, 'sz': str(v), 'bkPx': '1'}
+                  for i in range(ore) for p, v in (('long', long_), ('short', short))]
+        def okx(u):
+            if 'instruments' in u: return {'data': [{'ctVal': '1'}]}
+            return {'data': [{'details': [] if '&after=' in u else ordini}]}
+        return coinalyze.leggi(dict(long_liq=10, short_liq=1), ora=fine+5, chiedi_okx=okx,
+                               chiedi=lambda p: mercati if p == '/future-markets' else sedi if p == '/exchanges' else storia)
+    x = prova(800, 200, 30, 6)
+    assert x['sedi'] == ['Binance', 'OKX'] and x['long_liq'] == 3200
+    for caso in ((200, 800, 30, 6), (800, 200, 10, 10), (0, 0, 30, 6), (800, 200, 0, 0), (800, 200, 30, 6, 3)):
+        try: prova(*caso)
+        except ValueError: continue
+        raise AssertionError(f'dati da bloccare accettati: {caso}')
 
 
 def test_ricevuta():

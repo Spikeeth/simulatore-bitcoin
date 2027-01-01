@@ -2,6 +2,7 @@
 
 Somma i perpetui BTC in USDT, USD e USDC, su 24 barre orarie chiuse. l = long liquidati, s = short liquidati.
 La convenzione si controlla ogni volta con Gate.io, che i lati li dichiara: se risultano invertiti non si pubblica.
+Se Coinalyze non dà Gate.io (succede dal 25/12/2026) il controllo si fa con gli ordini pubblici di OKX, sulle stesse ore.
 Eseguito da solo (python coinalyze.py) stampa i contratti letti e il confronto.
 """
 import json, math, os, time, urllib.request
@@ -73,7 +74,50 @@ def invertiti(totali, contratti, gate):
     return rovescio < .5*dritto
 
 
-def leggi(gate=None, ora=None, chiedi=get, note=None):
+def okx_diretto(fine, chiedi, ore=24, pagine=30):
+    """Liquidazioni BTC-USDT dichiarate da OKX, ordine per ordine: (long $, short $, inizio), solo ore lette per intero."""
+    base = 'https://www.okx.com/api/v5/public/'
+    ct = float(chiedi(base + 'instruments?instType=SWAP&instId=BTC-USDT-SWAP')['data'][0]['ctVal'])
+    inizio, ordini, vecchio, dopo = fine-ore*3600, [], None, ''
+    for _ in range(pagine):
+        d = chiedi(base + 'liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100' + dopo)
+        det = d['data'][0]['details'] if d.get('data') else []
+        if not det:
+            break
+        ordini += [(int(x['ts'])/1000, x['posSide'], float(x['sz'])*ct*float(x['bkPx'])) for x in det]
+        vecchio = min(t for t, _, _ in ordini)
+        if vecchio < inizio:
+            break
+        dopo = f'&after={round(vecchio*1000)}'
+    if vecchio is None:
+        raise ValueError('OKX non ha dato ordini')
+    da = max(inizio, math.ceil(vecchio/3600)*3600)
+    lato = lambda nome: sum(v for t, s, v in ordini if s == nome and da <= t < fine)
+    return lato('long'), lato('short'), da
+
+
+def controlla_okx(storia, contratti, fine, chiedi):
+    """Errore se i lati di OKX su Coinalyze non combaciano con quelli dichiarati da OKX. Conta la quota dei long, non l'importo."""
+    c = next((c for c in contratti if c['sede'].lower().startswith('okx') and c['quota'] == 'USDT'), None)
+    a, b, da = okx_diretto(fine, chiedi)
+    l, s = somma(storia, {c['symbol']}, da, fine).get(c['symbol'], (0, 0)) if c else (0, 0)
+    if not l+s > 0 or not a+b > 0 or fine-da < 6*3600:
+        raise ValueError('lati non controllabili né con Gate.io né con OKX: cifre non pubblicate')
+    vera, letta = a/(a+b), l/(l+s)
+    if abs(vera-.5) < .1:
+        raise ValueError('lati non controllabili: su OKX long e short quasi pari, cifre non pubblicate')
+    if (vera > .5) != (letta > .5) or abs(letta-vera) > .25:
+        raise ValueError('lati long e short diversi da quelli di OKX: cifre non pubblicate')
+    return f"OKX diretto, ultime {(fine-da)//3600:.0f} ore: long {a/1e6:.2f} · short {b/1e6:.2f} milioni; Coinalyze long {l/1e6:.2f} · short {s/1e6:.2f}"
+
+
+def get_pubblico(url):
+    """Senza la chiave di Coinalyze: va mandata solo a Coinalyze."""
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'simulatore-bitcoin'}), timeout=25) as r:
+        return json.loads(r.read().decode())
+
+
+def leggi(gate=None, ora=None, chiedi=get, note=None, chiedi_okx=get_pubblico):
     fine = int(ora or time.time())//3600*3600
     note = [] if note is None else note  # appunti per la prova privata: nessuna chiave, solo contratti e cifre
     contratti = scegli(chiedi('/future-markets'), chiedi('/exchanges'))
@@ -91,7 +135,10 @@ def leggi(gate=None, ora=None, chiedi=get, note=None):
     note.append('senza risposta: ' + (', '.join(f"{c['sede']} {c['quota']}" for c in contratti if c['symbol'] not in totali) or 'nessuno'))
     if gate:
         note.append(f"Gate.io diretto: long {gate['long_liq']/1e6:.2f} · short {gate['short_liq']/1e6:.2f} milioni")
-    if invertiti(totali, contratti, gate):
+    gate_usdt = {c['symbol'] for c in contratti if c['sede'].lower().startswith('gate') and c['quota'] == 'USDT'}
+    if not gate_usdt & totali.keys():
+        note.append(controlla_okx(storia, contratti, fine, chiedi_okx))
+    elif invertiti(totali, contratti, gate):
         raise ValueError('lati long e short invertiti rispetto a Gate.io: cifre non pubblicate')
     long_, short = sum(v[0] for v in totali.values()), sum(v[1] for v in totali.values())
     if not long_+short > 0:
@@ -112,7 +159,7 @@ if __name__ == '__main__':
     g = [x for x in g if fine-86400 <= x['time'] < fine]
     gate = dict(long_liq=sum(float(x.get('long_liq_usd_new', x.get('long_liq_usd', 0))) for x in g),
                 short_liq=sum(float(x.get('short_liq_usd_new', x.get('short_liq_usd', 0))) for x in g))
-    r = leggi()
+    r = leggi(gate)
     print('Gate.io diretto: long %.0f  short %.0f' % (gate['long_liq'], gate['short_liq']))
     for nome, (l, s) in r['dettaglio'].items():
         print(f'{nome}: long {l:.0f}  short {s:.0f}')
