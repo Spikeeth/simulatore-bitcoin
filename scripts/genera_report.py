@@ -26,8 +26,9 @@ def get(url, body=None, text=False, tries=3):
             if k == tries-1: raise
 
 def _get(url, body=None, text=False):
-    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
-                                 headers={'User-Agent': 'simulatore-bitcoin', 'Content-Type': 'application/json'})
+    testate = {'User-Agent': 'simulatore-bitcoin', 'Content-Type': 'application/json'}
+    if url.startswith('https://fred.stlouisfed.org/'): testate = {}  # dal 25/12/2026 FRED non risponde a quel nome: si usa quello normale di Python
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers=testate)
     with urllib.request.urlopen(req, timeout=25) as r:
         raw = r.read().decode()
     return raw if text else json.loads(raw)
@@ -134,7 +135,8 @@ def borsa():
     try: return _borsa(fred)
     except Exception as e:
         AVVISI.append(f'FRED non risponde ({type(e).__name__}): Borsa e titoli di Stato presi da Yahoo Finance')
-        return _borsa(lambda sid, start: yahoo({'SP500': '%5EGSPC', 'NASDAQCOM': '%5EIXIC', 'DGS10': '%5ETNX'}[sid]))
+        # Yahoo dà un mese intero: si parte da 'start' come con FRED, altrimenti «in tre settimane» non è vero
+        return _borsa(lambda sid, start: [p for p in yahoo({'SP500': '%5EGSPC', 'NASDAQCOM': '%5EIXIC', 'DGS10': '%5ETNX'}[sid]) if p[0] >= start])
 
 def _borsa(src):
     start = (date.today()-timedelta(days=20)).isoformat()
