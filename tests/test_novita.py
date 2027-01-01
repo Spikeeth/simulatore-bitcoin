@@ -161,9 +161,11 @@ def test_coinalyze_okx():
     sedi = [{'code': 'A', 'name': 'Binance'}, {'code': 'Y', 'name': 'Gate.io'}, {'code': 'O', 'name': 'OKX'}]
     mercati = [dict(symbol=s, exchange=e, base_asset='BTC', quote_asset='USDT', is_perpetual=True)
                for s, e in (('b', 'A'), ('g', 'Y'), ('o', 'O'))]
-    def prova(okx_l, okx_s, long_, short, ore=24):
+    def prova(okx_l, okx_s, long_, short, ore=24, gate_history=None):
         barre = lambda l, s: [{'t': fine-3600*(i+1), 'l': l/24, 's': s/24} for i in range(24)]
         storia = [{'symbol': 'b', 'history': barre(2400, 240)}, {'symbol': 'o', 'history': barre(okx_l, okx_s)}]
+        if gate_history is not None:
+            storia.append({'symbol': 'g', 'history': gate_history})
         ordini = [{'ts': str((fine-3600*i-1800)*1000), 'posSide': p, 'sz': str(v), 'bkPx': '1'}
                   for i in range(ore) for p, v in (('long', long_), ('short', short))]
         def okx(u):
@@ -172,6 +174,14 @@ def test_coinalyze_okx():
         return coinalyze.leggi(dict(long_liq=10, short_liq=1), ora=fine+5, chiedi_okx=okx,
                                chiedi=lambda p: mercati if p == '/future-markets' else sedi if p == '/exchanges' else storia)
     x = prova(800, 200, 30, 6)
+    for history in ([], [{'t': fine, 'l': 10, 's': 1}], [{'t': fine-3600, 'l': 0, 's': 0}]):
+        assert prova(800, 200, 30, 6, gate_history=history)['long_liq'] == 3200
+        try:
+            prova(200, 800, 30, 6, gate_history=history)
+        except ValueError as errore:
+            assert 'diversi da quelli di OKX' in str(errore)
+        else:
+            raise AssertionError('Gate.io vuoto ha escluso il controllo OKX')
     assert x['sedi'] == ['Binance', 'OKX'] and x['long_liq'] == 3200
     for caso in ((200, 800, 30, 6), (800, 200, 10, 10), (0, 0, 30, 6), (800, 200, 0, 0), (800, 200, 30, 6, 3)):
         try: prova(*caso)

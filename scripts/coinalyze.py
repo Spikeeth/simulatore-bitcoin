@@ -136,7 +136,8 @@ def leggi(gate=None, ora=None, chiedi=get, note=None, chiedi_okx=get_pubblico):
     if gate:
         note.append(f"Gate.io diretto: long {gate['long_liq']/1e6:.2f} · short {gate['short_liq']/1e6:.2f} milioni")
     gate_usdt = {c['symbol'] for c in contratti if c['sede'].lower().startswith('gate') and c['quota'] == 'USDT'}
-    if not gate_usdt & totali.keys():
+    gate_leggibile = any(sum(totali.get(simbolo, (0, 0))) > 0 for simbolo in gate_usdt)
+    if not gate_leggibile or not gate or not gate['long_liq'] + gate['short_liq'] > 0:
         note.append(controlla_okx(storia, contratti, fine, chiedi_okx))
     elif invertiti(totali, contratti, gate):
         raise ValueError('lati long e short invertiti rispetto a Gate.io: cifre non pubblicate')
