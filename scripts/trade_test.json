@@ -363,12 +363,40 @@
     "short": {
      "meglio": 0.0455006082317414,
      "peggio": -0.009573303602072203,
-     "funding": 0.05434821317320979
+     "funding": 0.05434821317320979,
+     "chiuso": {
+      "motivo": "take profit",
+      "uscita": 46915.935258,
+      "ambiguo": false,
+      "alle": 1798848780000,
+      "lordo": 47.22,
+      "commissioni": 0.98,
+      "funding": 0.05,
+      "netto": 46.19,
+      "minuti": 1686
+     }
     }
    },
-   "visto": 1798848720000,
-   "ultimo": 47120.2,
-   "minuti": 1685
+   "visto": 1798849320000,
+   "ultimo": 46882.3,
+   "minuti": 1695,
+   "esito": {
+    "motivo": "take profit",
+    "uscita": 46915.935258,
+    "ambiguo": false,
+    "alle": 1798848780000,
+    "lordo": 47.22,
+    "commissioni": 0.98,
+    "funding": 0.05,
+    "netto": 46.19,
+    "minuti": 1686,
+    "perche": "Dopo 28 ore ha raggiunto l’obiettivo; il punto peggiore era −1,0%."
+   },
+   "confronti": {
+    "sempre long": -32.47,
+    "sempre short": 46.19,
+    "a caso": -32.47
+   }
   }
  ],
  "bozza": null,
