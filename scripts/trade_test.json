@@ -397,12 +397,68 @@
     "sempre short": 46.19,
     "a caso": -32.47
    }
+  },
+  {
+   "id": "2027-01-02 mattina v2",
+   "versione": 2,
+   "turno": "mattina",
+   "at": "2027-01-02T05:57:00+00:00",
+   "lato": "short",
+   "perche": "decidono i segnali pesati, che dicono ribasso (prezzo, calo maggiore degli ultimi 30 giorni, tassi fed)",
+   "base": 46958.56,
+   "stop": 0.03312,
+   "target": 0.04968,
+   "dati": {
+    "direzione": "ribasso",
+    "quote": [
+     31,
+     37,
+     32
+    ],
+    "segnali": {
+     "Bitcoin: Prezzo": -1,
+     "Bitcoin: Calo maggiore degli ultimi 30 giorni": -1,
+     "On-chain: Prezzo diviso media": 1,
+     "Leva nel mercato: Funding, all’ora": 1,
+     "Economia: Tassi Fed": -1,
+     "Economia: Inflazione USA": -1,
+     "Umore e liquidità: Indice paura e avidità": 1,
+     "Umore e liquidità: Forza del dollaro": -1
+    },
+    "etf": -32336873.4,
+    "funding": -1.1653e-06,
+    "eventi": [
+     {
+      "at": "2027-01-08T14:30:00Z",
+      "why": "i dati americani sul lavoro"
+     },
+     {
+      "at": "2027-01-13T14:30:00Z",
+      "why": "il dato sull’inflazione americana"
+     },
+     {
+      "at": "2027-01-27T20:00:00Z",
+      "why": "la decisione della Fed"
+     },
+     {
+      "at": "2027-02-05T14:30:00Z",
+      "why": "i dati americani sul lavoro"
+     },
+     {
+      "at": "2027-02-11T14:30:00Z",
+      "why": "il dato sull’inflazione americana"
+     }
+    ]
+   },
+   "inviato": "2027-01-02T05:57:26.242099+00:00",
+   "messaggio": 92
   }
  ],
  "bozza": null,
  "detti": [
   "2026-12-25 sera v2",
   "2026-12-28 sera v2",
-  "2026-12-31 mattina v2"
+  "2026-12-31 mattina v2",
+  "2026-12-31 sera v2"
  ]
 }
